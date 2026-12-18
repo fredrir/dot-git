@@ -282,8 +282,26 @@ pub(super) fn render_diff(
                     &" ".repeat(usize::from(path_width + context_width + 2)),
                     style(Role::Muted),
                 );
-                files::FileLabel::new(&path, false)
-                    .render(buffer, Rect::new(area.x + 3, y, path_width, 1));
+                let link_path = hunk.file_path.to_string_lossy();
+                let decoration = files::FileLabel::decoration_width(path_width);
+                let text_width = files::display_path(&path)
+                    .width()
+                    .min(usize::from(path_width.saturating_sub(decoration)));
+                let link_width =
+                    (usize::from(decoration) + text_width).min(usize::from(path_width)) as u16;
+                let rect = Rect::new(area.x + 3, y, link_width, 1);
+                let hovered = super::path_link_hovered(state, rect, &link_path);
+                let mut label = files::FileLabel::new(&path, false);
+                if hovered {
+                    label.label_style = label.label_style.add_modifier(Modifier::UNDERLINED);
+                }
+                label.render(buffer, Rect::new(area.x + 3, y, path_width, 1));
+                if !rect.is_empty() && !hunk.file_path.as_os_str().is_empty() {
+                    geometry.path_links.push(PathLink {
+                        rect,
+                        path: link_path.into_owned(),
+                    });
+                }
                 put(
                     buffer,
                     area.x + 3 + path_width,

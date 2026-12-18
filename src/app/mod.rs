@@ -984,7 +984,10 @@ impl App {
                 Ok(())
             });
             match result {
-                Ok(_) => self.copy_ack = Some(Instant::now()),
+                Ok(_) => {
+                    self.copy_ack = Some(Instant::now());
+                    self.notification = Some(notification::Notification::quick("Copied!"));
+                }
                 Err(error) => self.note(&error),
             }
             self.dirty = true;
@@ -1039,10 +1042,9 @@ impl App {
                 self.scroll.stop();
             }
             Ok(_) if !label.starts_with("Stage") && !label.starts_with("Unstage") => {
-                self.notification = Some(notification::Notification {
-                    title: notification::success_message(label),
-                    started: Instant::now(),
-                });
+                self.notification = Some(notification::Notification::new(
+                    notification::success_message(label),
+                ));
             }
             Ok(_) => {}
         }
@@ -1057,6 +1059,7 @@ impl App {
     fn rebuild(&mut self) {
         self.reset_scrollbar();
         self.view.nav_hovered = None;
+        self.view.path_hovered = None;
         self.view.folder_animation = None;
         let selected = self.selected().cloned();
         let mut entries = Vec::new();
@@ -1525,6 +1528,7 @@ impl App {
         self.view.commit_offset = 0;
         self.view.nav_horizontal = 0;
         self.view.divider_hover_row = None;
+        self.view.path_hovered = None;
         self.dragging = false;
         self.view.divider_hovered = false;
         self.saved
@@ -1820,6 +1824,7 @@ pub fn run(directory: &Path, start: Start, mouse: bool) -> Result<(), String> {
                 crate::terminal::Waited::Event(Event::Resize(_, _)) => {
                     app.reset_scrollbar();
                     app.view.divider_hover_row = None;
+                    app.view.path_hovered = None;
                     app.dragging = false;
                     app.view.divider_hovered = false;
                     app.dirty = true;
@@ -1831,6 +1836,7 @@ pub fn run(directory: &Path, start: Start, mouse: bool) -> Result<(), String> {
                 crate::terminal::Waited::Event(Event::FocusLost) => {
                     app.reset_scrollbar();
                     app.view.divider_hover_row = None;
+                    app.view.path_hovered = None;
                     app.dragging = false;
                     app.view.divider_hovered = false;
                     app.dirty = true;

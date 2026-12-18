@@ -200,6 +200,7 @@ impl App {
             return false;
         }
         self.view.nav_hovered = None;
+        self.view.path_hovered = None;
         self.view.divider_hovered = false;
         self.view.divider_hover_row = None;
         if event.kind == MouseEventKind::Down(MouseButton::Left) {
@@ -276,7 +277,9 @@ impl App {
 
     pub(super) fn wheel(&mut self, event: MouseEvent) {
         self.reset_scrollbar();
-        if self.view.nav_hovered.take().is_some() {
+        let nav_hovered = self.view.nav_hovered.take().is_some();
+        let path_hovered = self.view.path_hovered.take().is_some();
+        if nav_hovered || path_hovered {
             self.dirty = true;
         }
         let horizontal = matches!(

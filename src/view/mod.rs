@@ -250,6 +250,7 @@ pub struct ViewState {
     pub divider_hovered: bool,
     pub divider_hover_row: Option<u16>,
     pub branch_cursor: usize,
+    pub path_hovered: Option<PathLink>,
 }
 
 impl Default for ViewState {
@@ -279,6 +280,7 @@ impl Default for ViewState {
             divider_hovered: false,
             divider_hover_row: None,
             branch_cursor: 0,
+            path_hovered: None,
         }
     }
 }
@@ -383,6 +385,12 @@ impl Default for RenderData<'_> {
     }
 }
 
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct PathLink {
+    pub rect: Rect,
+    pub path: String,
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct Geometry {
     pub commit_details: Rect,
@@ -412,6 +420,7 @@ pub struct Geometry {
     pub tabs: Vec<(Workspace, Rect)>,
     pub diff_sides: Vec<(DiffSide, Rect)>,
     pub branch_commits: Vec<(usize, Rect)>,
+    pub path_links: Vec<PathLink>,
 }
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
@@ -783,8 +792,16 @@ pub fn render(frame: &mut Frame, state: &mut ViewState, data: &RenderData<'_>) -
             data.canvas_subtitle,
         );
     }
+    let mut path_links = Vec::new();
     let (canvas, diff_sides) = if show_canvas {
-        render_canvas_context(frame.buffer_mut(), canvas, data, counts)
+        render_canvas_context(
+            frame.buffer_mut(),
+            canvas,
+            state,
+            data,
+            counts,
+            &mut path_links,
+        )
     } else {
         (canvas, Vec::new())
     };
@@ -827,6 +844,7 @@ pub fn render(frame: &mut Frame, state: &mut ViewState, data: &RenderData<'_>) -
         tabs,
         diff_sides,
         branch_commits,
+        path_links,
         ..Geometry::default()
     };
     if show_canvas {
@@ -965,8 +983,10 @@ fn render_canvas_badges(buffer: &mut Buffer, area: Rect, counts: Vec<Badge>, dra
 fn render_canvas_context(
     buffer: &mut Buffer,
     area: Rect,
+    state: &ViewState,
     data: &RenderData<'_>,
     counts: Vec<Badge>,
+    path_links: &mut Vec<PathLink>,
 ) -> (Rect, Vec<(DiffSide, Rect)>) {
     if area.is_empty()
         || (data.canvas_path.is_empty() && data.diff_scope.is_none() && counts.is_empty())
@@ -1009,8 +1029,25 @@ fn render_canvas_context(
         let path_x = area.x + 2;
         let path_width = right.saturating_sub(path_x);
         if let Some(kind) = data.canvas_path_kind {
-            files::FileLabel::new(data.canvas_path, kind == ItemKind::Folder)
-                .render(buffer, Rect::new(path_x, area.y, path_width, 1));
+            let decoration = files::FileLabel::decoration_width(path_width);
+            let text_width = files::display_path(data.canvas_path)
+                .width()
+                .min(usize::from(path_width.saturating_sub(decoration)));
+            let link_width =
+                (usize::from(decoration) + text_width).min(usize::from(path_width)) as u16;
+            let rect = Rect::new(path_x, area.y, link_width, 1);
+            let hovered = path_link_hovered(state, rect, data.canvas_path);
+            let mut label = files::FileLabel::new(data.canvas_path, kind == ItemKind::Folder);
+            if hovered {
+                label.label_style = label.label_style.add_modifier(Modifier::UNDERLINED);
+            }
+            label.render(buffer, Rect::new(path_x, area.y, path_width, 1));
+            if !rect.is_empty() && !data.canvas_path.is_empty() {
+                path_links.push(PathLink {
+                    rect,
+                    path: data.canvas_path.to_owned(),
+                });
+            }
         } else {
             put(
                 buffer,
@@ -1050,6 +1087,14 @@ fn render_canvas_context(
         Rect::new(area.x, area.y + used, area.width, area.height - used),
         sides,
     )
+}
+
+fn path_link_hovered(state: &ViewState, rect: Rect, path: &str) -> bool {
+    !rect.is_empty()
+        && state
+            .path_hovered
+            .as_ref()
+            .is_some_and(|hover| hover.rect == rect && hover.path == path)
 }
 
 fn render_divider_hover(buffer: &mut Buffer, area: Rect, x: u16, pointer_row: Option<u16>) {

@@ -6,7 +6,6 @@ use super::*;
 
 const ENTER: Duration = Duration::from_millis(180);
 const EXIT: Duration = Duration::from_millis(140);
-const LIFETIME: Duration = Duration::from_secs(5);
 const FRAME: Duration = Duration::from_millis(16);
 const LOADING_DELAY: Duration = Duration::from_millis(250);
 
@@ -15,11 +14,12 @@ pub struct ToastView<'a> {
     pub loading: bool,
     pub elapsed: Duration,
     pub reduced_motion: bool,
+    pub lifetime: Duration,
 }
 
 impl ToastView<'_> {
     pub fn expired(&self) -> bool {
-        !self.loading && self.elapsed >= LIFETIME
+        !self.loading && self.elapsed >= self.lifetime
     }
 
     pub fn visible(&self) -> bool {
@@ -29,7 +29,9 @@ impl ToastView<'_> {
     pub fn animating(&self) -> bool {
         !self.reduced_motion
             && self.visible()
-            && (self.loading || self.elapsed < ENTER || self.elapsed >= LIFETIME - EXIT)
+            && (self.loading
+                || self.elapsed < ENTER
+                || self.elapsed >= self.lifetime.saturating_sub(EXIT))
     }
 
     pub fn next_transition(&self) -> Duration {
@@ -45,9 +47,9 @@ impl ToastView<'_> {
             Duration::MAX
         } else {
             let next = if self.reduced_motion {
-                LIFETIME
+                self.lifetime
             } else {
-                LIFETIME - EXIT
+                self.lifetime.saturating_sub(EXIT)
             };
             next.saturating_sub(self.elapsed)
         }
@@ -70,8 +72,9 @@ impl ToastView<'_> {
         } else if elapsed < ENTER {
             let progress = elapsed.as_secs_f64() / ENTER.as_secs_f64();
             1.0 - (1.0 - progress).powi(3)
-        } else if !self.loading && self.elapsed > LIFETIME - EXIT {
-            let progress = (self.elapsed - (LIFETIME - EXIT)).as_secs_f64() / EXIT.as_secs_f64();
+        } else if !self.loading && self.elapsed > self.lifetime.saturating_sub(EXIT) {
+            let progress = (self.elapsed - self.lifetime.saturating_sub(EXIT)).as_secs_f64()
+                / EXIT.as_secs_f64();
             1.0 - progress.powi(3)
         } else {
             1.0

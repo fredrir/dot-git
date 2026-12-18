@@ -104,6 +104,7 @@ impl App {
             return Ok(());
         }
         self.view.nav_hovered = None;
+        self.view.path_hovered = None;
         if !matches!(key.code, KeyCode::Modifier(_)) {
             self.scroll.stop();
             self.reset_scrollbar();
@@ -836,9 +837,14 @@ impl App {
             return Ok(());
         }
         if self.dialog.is_some() {
-            if self.dragging || self.view.divider_hovered || self.view.nav_hovered.is_some() {
+            if self.dragging
+                || self.view.divider_hovered
+                || self.view.nav_hovered.is_some()
+                || self.view.path_hovered.is_some()
+            {
                 self.dragging = false;
                 self.view.nav_hovered = None;
+                self.view.path_hovered = None;
                 self.view.divider_hovered = false;
                 self.view.divider_hover_row = None;
                 self.dirty = true;
@@ -888,13 +894,25 @@ impl App {
                     .filter(|entry| !entry.item.disabled)
                     .map(|_| index)
             });
+            let path_hovered = self.geometry.as_ref().and_then(|geometry| {
+                if hovered {
+                    return None;
+                }
+                geometry
+                    .path_links
+                    .iter()
+                    .find(|link| link.rect.contains(point))
+                    .cloned()
+            });
             if self.view.divider_hovered != hovered
                 || self.view.divider_hover_row != hover_row
                 || self.view.nav_hovered != nav_hovered
+                || self.view.path_hovered != path_hovered
             {
                 self.view.divider_hovered = hovered;
                 self.view.divider_hover_row = hover_row;
                 self.view.nav_hovered = nav_hovered;
+                self.view.path_hovered = path_hovered;
                 self.dirty = true;
             }
             return Ok(());
@@ -1004,6 +1022,13 @@ impl App {
                             self.load_content(true);
                         }
                     }
+                } else if let Some(link) = geometry
+                    .path_links
+                    .iter()
+                    .find(|link| link.rect.contains(point))
+                    .cloned()
+                {
+                    self.copy_text(link.path);
                 } else if geometry.canvas.contains(point) {
                     self.view.focus = Focus::Canvas;
                     self.view.canvas_manual_scroll = false;

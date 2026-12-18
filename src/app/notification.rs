@@ -1,17 +1,38 @@
 use super::*;
 
+pub(super) const LIFETIME: Duration = Duration::from_secs(5);
+const QUICK_LIFETIME: Duration = Duration::from_millis(1500);
+
 pub(super) struct Notification {
     pub title: String,
     pub started: Instant,
+    pub lifetime: Duration,
 }
 
 impl Notification {
+    pub fn new(title: impl Into<String>) -> Self {
+        Self {
+            title: title.into(),
+            started: Instant::now(),
+            lifetime: LIFETIME,
+        }
+    }
+
+    pub fn quick(title: impl Into<String>) -> Self {
+        Self {
+            title: title.into(),
+            started: Instant::now(),
+            lifetime: QUICK_LIFETIME,
+        }
+    }
+
     pub fn view(&self, reduced_motion: bool) -> view::ToastView<'_> {
         view::ToastView {
             title: &self.title,
             loading: false,
             elapsed: self.started.elapsed(),
             reduced_motion,
+            lifetime: self.lifetime,
         }
     }
 }
@@ -36,6 +57,7 @@ impl PendingOperation {
             loading: true,
             elapsed: self.started.elapsed(),
             reduced_motion,
+            lifetime: LIFETIME,
         }
     }
 }

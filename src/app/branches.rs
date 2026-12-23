@@ -38,7 +38,7 @@ pub(super) struct Origin {
 #[derive(Default)]
 pub(super) struct Branches {
     pub open: Option<String>,
-    pub changed_only: bool,
+    pub all_files: bool,
     pub collapsed: BTreeSet<PathBuf>,
     pub origin: Option<Origin>,
     fresh: bool,
@@ -77,6 +77,13 @@ impl Branches {
         self.files.as_ref().filter(|files| files.reference == *open)
     }
 
+    pub(super) fn toggle_files(&mut self) {
+        self.all_files = !self.all_files;
+        if self.all_files {
+            self.apply_default_collapse();
+        }
+    }
+
     fn apply_default_collapse(&mut self) {
         if !self.fresh {
             return;
@@ -90,13 +97,16 @@ impl Branches {
             .keys()
             .flat_map(|path| path.ancestors().skip(1))
             .collect();
-        self.collapsed = files
-            .paths
-            .iter()
-            .flat_map(|path| path.ancestors().skip(1))
-            .filter(|directory| !directory.as_os_str().is_empty() && !changed.contains(directory))
-            .map(Path::to_path_buf)
-            .collect();
+        self.collapsed.extend(
+            files
+                .paths
+                .iter()
+                .flat_map(|path| path.ancestors().skip(1))
+                .filter(|directory| {
+                    !directory.as_os_str().is_empty() && !changed.contains(directory)
+                })
+                .map(Path::to_path_buf),
+        );
     }
 }
 
@@ -227,12 +237,12 @@ impl App {
         let Some(files) = self.branches.files().cloned() else {
             return (Vec::new(), view::NavSummary::default());
         };
-        let changed_only = self.branches.changed_only;
+        let all_files = self.branches.all_files;
         self.file_tree_entries(
             files
                 .paths
                 .iter()
-                .filter(|path| !changed_only || files.changes.contains_key(*path))
+                .filter(|path| all_files || files.changes.contains_key(*path))
                 .map(|path| {
                     let change = files.changes.get(path);
                     (
@@ -384,7 +394,9 @@ impl App {
                 Ok(files) if self.branches.files_key.as_ref() == Some(&key) => {
                     let previous = self.selected().cloned();
                     self.branches.files = Some(Arc::new(files));
-                    self.branches.apply_default_collapse();
+                    if self.branches.all_files {
+                        self.branches.apply_default_collapse();
+                    }
                     if self.branches.open.is_some() {
                         self.rebuild();
                         self.load_content(previous != self.selected().cloned());
@@ -410,10 +422,9 @@ impl App {
             self.branches.files_key = None;
         }
         self.branches.open = Some(reference);
-        self.branches.changed_only = false;
+        self.branches.all_files = false;
         self.branches.collapsed.clear();
         self.branches.fresh = true;
-        self.branches.apply_default_collapse();
         self.query.clear();
         self.view.selected = 0;
         self.view.offset = 0;

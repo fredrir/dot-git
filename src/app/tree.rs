@@ -119,7 +119,8 @@ impl App {
         {
             return (Vec::new(), summary);
         }
-        let disabled = self.view.workspace == Workspace::Changes && summary.items == 0;
+        let disabled = (self.view.workspace == Workspace::Changes || self.branches.open.is_some())
+            && summary.items == 0;
         let entries = tree
             .into_iter()
             .map(|(path, mut item)| {

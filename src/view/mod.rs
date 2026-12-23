@@ -885,7 +885,9 @@ pub fn render(frame: &mut Frame, state: &mut ViewState, data: &RenderData<'_>) -
                 .min(total.saturating_sub(usize::from(canvas.height)));
             render_text(frame.buffer_mut(), canvas, state, data.canvas_lines);
             total
-        } else if changes && totals.items == 0 {
+        } else if (changes || (docked_branch.is_some() && !data.items.is_empty()))
+            && totals.items == 0
+        {
             render_no_changes(frame.buffer_mut(), canvas);
             0
         } else {

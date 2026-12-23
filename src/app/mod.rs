@@ -1202,13 +1202,14 @@ impl App {
             self.nav_summary.items = self.history_total;
             self.nav_summary.has_commits = true;
         }
+        let file_tree = self.view.workspace == Workspace::Changes || self.branches.open.is_some();
         if let Some(index) = selected.as_ref().and_then(|target| {
             self.entries
                 .iter()
                 .position(|entry| entry.target == *target)
         }) {
             self.view.selected = index;
-        } else if self.view.workspace == Workspace::Changes && selected.is_some() {
+        } else if file_tree && selected.is_some() {
             self.view.selected = selected
                 .as_ref()
                 .and_then(|target| {
@@ -1221,8 +1222,12 @@ impl App {
                             .position(|entry| entry.target == Target::Path(parent.to_owned(), true))
                     })
                 })
-                .unwrap_or(self.view.selected);
-        } else if self.view.workspace == Workspace::Changes {
+                .unwrap_or(if self.branches.open.is_some() {
+                    0
+                } else {
+                    self.view.selected
+                });
+        } else if file_tree {
             self.view.selected = 0;
         }
         self.view.selected = self.view.selected.min(self.entries.len().saturating_sub(1));

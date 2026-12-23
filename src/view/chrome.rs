@@ -263,7 +263,10 @@ pub(super) fn nav_badges(
             style(Role::Plain)
         };
         counts.push(Badge::count(summary.items, noun, appearance));
-        if workspace == Workspace::Branches && summary.changed > 0 {
+        if workspace == Workspace::Branches
+            && summary.changed > 0
+            && summary.changed < summary.items
+        {
             counts.push(Badge::count(
                 summary.changed,
                 "Changed",

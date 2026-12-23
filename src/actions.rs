@@ -251,7 +251,7 @@ pub const ACTIONS: &[Definition] = &[
     Definition {
         action: Action::ToggleFiles,
         label: "Toggle changed files / full file explorer",
-        key: "t",
+        key: "v",
     },
     Definition {
         action: Action::ToggleSide,
@@ -266,7 +266,7 @@ pub const ACTIONS: &[Definition] = &[
     Definition {
         action: Action::ToggleSplit,
         label: "Toggle unified / split diff",
-        key: "v",
+        key: "t",
     },
     Definition {
         action: Action::Copy,

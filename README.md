@@ -154,7 +154,7 @@ dogit compare v1.2.0 v1.3.0 -C ~/src/pixels
 ## The loop
 
 1. Open the repository and walk the file tree with `j` / `k`. `Space` stages or unstages a file; `Shift+Space` stages everything (or unstages everything if nothing is left to stage).
-2. Focus the diff with `l` or `Tab`. Use `j` / `k` to move between hunks, `[` / `]` to jump to hunk headers, and `v` to switch between unified and split.
+2. Focus the diff with `l` or `Tab`. Use `j` / `k` to move between hunks, `[` / `]` to jump to hunk headers, and `t` to switch between unified and split.
 3. To stage only part of a hunk, put the cursor on the first line and press `Shift+Down` to mark changed lines (or `Space` for a single line). Then run **Stage selected file, hunk, or lines** from the palette: `:` then `stage`.
 4. Press `c` to compose the commit in dogit, or `C` to hand it to Git's editor. `Shift+Enter` adds a body in the composer; `Enter` commits.
 5. Switch to **History** with `2`, open the new commit with `Enter`, and press `i` to read the whole message. Pin any commit with `Space`, select another and press `=` to compare them.
@@ -191,12 +191,12 @@ Keys are case-sensitive. `S` and `s` are different keys, as are `P` and `p`.
 | `s` / `u` | Filter to staged / unstaged files |
 | `d` | Unstage a staged file, or discard unstaged changes after confirmation |
 | `b` | Switch between the unstaged and staged diff |
-| `t` | Toggle changed files / full file explorer |
+| `v` | Toggle changed files / full file explorer |
 | `[` / `]` | Previous / next hunk |
 | `Space` (in diff) | Mark the changed line under the cursor |
 | `Shift+↓` / `Shift+↑` | Walk the diff and mark changed lines |
 | `: stage` / `: unstage` | Stage/unstage the current hunk, or the marked lines |
-| `v` / `D` | Unified or split diff / structural diff with difftastic |
+| `t` / `D` | Unified or split diff / structural diff with difftastic |
 | `e` | Open the selected path in `$GIT_EDITOR` |
 | `c` / `C` / `a` | Compose commit / commit in Git's editor / amend |
 | `f` / `p` / `P` | Fetch / pull / push |
@@ -221,6 +221,7 @@ Keys are case-sensitive. `S` and `s` are different keys, as are `P` and `p`.
 | Key | Action |
 | --- | --- |
 | `Enter` | Open the branch: file tree, per-file line stats and commits |
+| `v` | Toggle changed files / full file explorer |
 | `s` | Switch to the selected branch |
 | `n` | Create a branch, optionally from the selected one |
 | `r` / `u` | Rename the branch / set or clear its upstream |

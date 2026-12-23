@@ -247,7 +247,7 @@ impl App {
                 if !paths.is_empty() { self.prepare("Review discard", move |repo| crate::git::DiscardGuard::capture(&repo, &paths).map(|guard| Prepared::Discard(Box::new(guard))).map_err(|error| error.to_string())); }
             }
             Action::ToggleFiles if self.view.workspace == Workspace::Changes => { self.all_files = !self.all_files; self.rebuild(); self.load_content(true); },
-            Action::ToggleFiles if self.branches.open.is_some() => { self.branches.changed_only = !self.branches.changed_only; self.rebuild(); self.load_content(true); },
+            Action::ToggleFiles if self.branches.open.is_some() => { self.branches.toggle_files(); self.rebuild(); self.load_content(true); },
             Action::ToggleSide if self.view.workspace == Workspace::Changes => { self.select_diff_side(if self.side == DiffSide::Index { DiffSide::Worktree } else { DiffSide::Index }); },
             Action::ShowStaged => self.toggle_changes_filter(DiffSide::Index),
             Action::ShowUnstaged => self.toggle_changes_filter(DiffSide::Worktree),

@@ -2,9 +2,7 @@
 
 # dot-git
 
-**A deliberate, responsive Git workbench for the terminal.**
-
-Stage the lines you mean. Read the diff that matters. Understand the history you inherited.
+**Yet another responsive Git CLI**
 
 [![Rust 1.97+](https://img.shields.io/badge/rust-1.97%2B-dea584?logo=rust&logoColor=white)](rust-toolchain.toml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-82d7e9)](Cargo.toml)
@@ -13,83 +11,15 @@ Stage the lines you mean. Read the diff that matters. Understand the history you
 
 <sub><a href="#install">Install</a> · <a href="#usage">Usage</a> · <a href="#keybindings">Keybindings</a> · <a href="#configuration">Configuration</a></sub>
 
-<img src="docs/screenshots/history.png" alt="dot-git's history view: a commit graph, a conventional-commit badge, the selected commit's preview and its syntax-highlighted diff" width="100%">
-
-<sub>History: the commit graph, an inline commit preview, and the full diff — without leaving the list.</sub>
+<img src="docs/screenshots/demo.gif" alt="dot-git's history view: a commit graph, a conventional-commit badge, the selected commit's preview and its syntax-highlighted diff" width="100%">
 
 </div>
 
-dot-git is a Git workbench for people who already like the terminal. It makes the slow parts of Git fast and the fiddly parts calm: reading a diff closely, staging exactly the lines you meant, and working out where a branch came from — all without leaving the keyboard.
 
-It is a single Rust binary that drives the `git` you already have. Your config, hooks, credential helpers and signed commits keep working. There is no repository database to build, no daemon to run, no telemetry to opt out of, and no config file to keep in sync.
+**dot-git** is a yet another Git CLI with some nice functionality, ergonomic behaviour, and integrations with Github.
 
-```console
-$ dot-git                # review and stage changes
-$ dot-git log            # read history
-$ dot-git compare main feature/csv-export
-```
 
-## Highlights
-
-- **Diff first.** Syntax-highlighted unified or split diffs, wrapped by default, with hunk-aware navigation (`[` / `]`), a focus border that tells additions from deletions at a glance, and optional [delta](https://github.com/dandavison/delta) or [difftastic](https://github.com/Wilfred/difftastic) rendering.
-- **Exact staging.** Stage whole files, a single hunk, or the changed lines you marked. dot-git builds a minimal patch, applies it to a temporary index under Git's own index lock, and verifies that neither the index nor the working tree moved underneath it. Discards are guarded the same way.
-- **The whole loop, not a viewer.** Commit or amend, fetch / pull / push, create / switch / rename / delete branches, set upstreams, stash and pop, browse worktrees, cherry-pick, revert, merge, rebase, continue or abort. Commit messages can be written in dot-git's own editor or in `$GIT_EDITOR`.
-- **History that reads like history.** A lane-colored commit graph, four-line commit cards, conventional-commit badges, an inline preview with author, date, stats and message, plus full-message inspection and signature status.
-- **Compare anything.** `dot-git compare main HEAD~3`, or pin a commit in the history and compare the selection against it. The same machinery powers branch overviews and commit inspection.
-- **Images and GitHub.** Preview PNG, JPEG, GIF, WebP, BMP, ICO and TIFF files right in the pane. On GitHub remotes, dot-git adds author avatars, commit links and verified badges.
-- **Feels native.** Truecolor with graceful 256/16-color fallback, mouse support, Nerd Font file icons, sub-cell scrollbars, reduced-motion support, and shell completions for bash, zsh, fish, elvish and PowerShell.
-- **Safe by construction.** `#![forbid(unsafe_code)]`, no libgit2, no telemetry, and no network requests beyond optional GitHub metadata for avatars and verification.
-
-## A closer look
-
-### Stage what you mean
-
-Whole files, one hunk, or just the two lines that belong in this commit. Marked lines stay visibly marked, and the file tree tells you what is staged and what is not.
-
-![dot-git changes view with a file tree on the left and a multi-hunk diff on the right](docs/screenshots/changes.png)
-
-### Compare revisions
-
-Point dot-git at any two commit-ish things — branches, tags, `HEAD~3`, short SHAs — or pin a commit in the history and compare the selection against it. The compare view is read-only, so you can wander without consequences.
-
-![dot-git comparing main with a feature branch](docs/screenshots/compare.png)
-
-### Look at images, not blob sizes
-
-Changed images render in place, with their format and dimensions, including the previous revision of a deleted image.
-
-![dot-git previewing a changed PNG image](docs/screenshots/image.png)
-
-### Keep an eye on the branches
-
-Branch cards show HEAD, merged state, ahead/behind counts and upstream health; opening one lists its recent commits.
-
-![dot-git branches view with a branch card list and its recent commits](docs/screenshots/branches.png)
-
-## See it in motion
-
-A quick pass through the core loop: move through the changes, preview a changed image, jump between hunks, mark lines and stage them, then review a commit in history.
-
-![animated tour of dot-git](docs/screenshots/demo.gif)
-
-## Install
-
-### Requirements
-
-- **Rust 1.97 or newer** (edition 2024) to build.
-- **Git 2.41 or newer** on `PATH`. dot-git does not link against libgit2.
-- **macOS or Linux.** dot-git uses Unix PTYs, signals and process groups; Windows is not supported.
-- A truecolor terminal is recommended, but 256- and 16-color terminals work. A **Nerd Font** makes the file and folder icons render properly.
-
-### With Cargo
-
-dot-git is not published to crates.io (`publish = false`), so install it straight from the repository:
-
-```sh
-cargo install --git https://github.com/fredrir/dot-git.git --locked
-```
-
-Or clone it and install from the checkout:
+## Installation
 
 ```sh
 git clone https://github.com/fredrir/dot-git.git
@@ -97,74 +27,38 @@ cd dot-git
 cargo install --path . --locked
 ```
 
-Either way the binary lands in `~/.cargo/bin/dot-git`. The release profile enables LTO and a single codegen unit, so the first build takes a few minutes.
+## Demo
+
+### Diff
+
+![dot-git comparing main with a feature branch](docs/screenshots/compare.png)
 
 ### Shell completions
 
 ```sh
-# zsh (add ~/.zfunc to fpath before compinit)
+# zsh
 mkdir -p ~/.zfunc && dot-git --completions zsh > ~/.zfunc/_dot-git
 
 # bash
-mkdir -p ~/.local/share/bash-completion/completions
 dot-git --completions bash > ~/.local/share/bash-completion/completions/dot-git
 
 # fish
-mkdir -p ~/.config/fish/completions
 dot-git --completions fish > ~/.config/fish/completions/dot-git.fish
 ```
 
-`elvish` and `powershell` are supported too.
+### Multi-hunk Diff
 
-## Usage
+![dot-git changes view with a file tree on the left and a multi-hunk diff on the right](docs/screenshots/changes.png)
 
-```text
-Usage: dot-git [OPTIONS] [COMMAND]
+### Branches
 
-Commands:
-  log
-  compare <LEFT> <RIGHT>
+![dot-git branches view with a branch card list and its recent commits](docs/screenshots/branches.png)
 
-Options:
-  -C, --directory <DIRECTORY>  Repository to open [default: .]
-      --no-mouse               Disable mouse capture
-      --completions <SHELL>    Print completions: bash, elvish, fish, powershell, zsh
-  -h, --help
-  -V, --version
-```
+### + More
 
-| Command | What it opens |
-| --- | --- |
-| `dot-git` | **Changes** — staged, unstaged and untracked work in the current repository |
-| `dot-git log` | **History** — the commit graph and previews |
-| `dot-git compare <left> <right>` | **Compare** — the diff between two commit-ish revisions |
+![animated tour of dot-git](docs/screenshots/demo.gif)
 
-Both compare endpoints are verified as commits, so branches, tags, short SHAs and expressions such as `HEAD~3` all work.
-
-`-C/--directory` accepts a repository root or any directory inside one:
-
-```sh
-dot-git -C ~/src/pixels
-dot-git log -C ~/src/pixels
-dot-git compare v1.2.0 v1.3.0 -C ~/src/pixels
-```
-
-`--no-mouse` turns off mouse capture when you would rather leave clicks to your terminal.
-
-## The loop
-
-1. Open the repository and walk the file tree with `j` / `k`. `Space` stages or unstages a file; `Shift+Space` stages everything (or unstages everything if nothing is left to stage).
-2. Focus the diff with `l` or `Tab`. Use `j` / `k` to move between hunks, `[` / `]` to jump to hunk headers, and `t` to switch between unified and split.
-3. To stage only part of a hunk, put the cursor on the first line and press `Shift+Down` to mark changed lines (or `Space` for a single line). Then run **Stage selected file, hunk, or lines** from the palette: `:` then `stage`.
-4. Press `c` to compose the commit in dot-git, or `C` to hand it to Git's editor. `Shift+Enter` adds a body in the composer; `Enter` commits.
-5. Switch to **History** with `2`, open the new commit with `Enter`, and press `i` to read the whole message. Pin any commit with `Space`, select another and press `=` to compare them.
-6. Move to **Branches** with `3`, switch with `s`, and push with `P`.
-
-There is no configuration step: dot-git reads Git's own settings, including a configured `delta` pager, and writes no project config of its own.
-
-## Keybindings
-
-Keys are case-sensitive. `S` and `s` are different keys, as are `P` and `p`.
+## Keybinds (WiP)
 
 ### Main view
 
@@ -229,7 +123,7 @@ Keys are case-sensitive. `S` and `s` are different keys, as are `P` and `p`.
 | `P` / `p` | Push / pull the selected branch |
 | `m` / `R` | Merge the selection / rebase onto it |
 
-### Stashes and worktrees
+### Stashes and Worktrees
 
 | Key | Action |
 | --- | --- |
@@ -239,7 +133,7 @@ Keys are case-sensitive. `S` and `s` are different keys, as are `P` and `p`.
 | `d` | Drop the selected stash, with confirmation |
 | `y` | Copy the stash ref or worktree path |
 
-### In dialogs
+### Dialogs
 
 | Key | Action |
 | --- | --- |
@@ -249,57 +143,19 @@ Keys are case-sensitive. `S` and `s` are different keys, as are `P` and `p`.
 | `Ctrl+Z` / `Ctrl+Shift+Z` | Undo / redo in the commit composer |
 | `PageUp` / `PageDown` | Page through long messages, errors and confirmations |
 
-The full, context-aware list is always one `?` away, with keys shown wherever an action has one.
+### Optional Integrations
 
-## Configuration
+- **Images:**
+  - iTerm2
+- **Diff:**
+  - [`delta`](https://github.com/dandavison/delta)
+  - [`difft`](https://github.com/Wilfred/difftastic)
+- **Remote:**
+  - `gh`
+  - `curl`
+- **OS:**
+  - `open` / `xdg-open`
 
-dot-git deliberately has no config file. It honors Git's configuration (including `core.pager` / `pager.diff` when `delta` is installed) and these environment variables:
+## MIT License
 
-| Variable | Effect |
-| --- | --- |
-| `DOT_GIT_CLIPBOARD` | Clipboard command, e.g. `pbcopy`, `wl-copy` or `xclip -selection clipboard`. Text is passed on stdin. If unset or failing, dot-git falls back to OSC 52. |
-| `DOT_GIT_REDUCED_MOTION` | Disable folder/toast animations and panning glide. Any non-empty value except `0`, `false`, `no` or `off` enables it. Aliases: `PREFERS_REDUCED_MOTION`, `REDUCE_MOTION`, `REDUCED_MOTION`. |
-| `COLORTERM`, `TERM` | Color-depth detection: truecolor, ANSI-256 or ANSI-16. Set `COLORTERM=truecolor` if your terminal supports it but is not detected. |
-| `NO_COLOR`, `CLICOLOR=0`, `TERM=dumb` | Use reverse video instead of colored backgrounds for selection. Diff and syntax colors are unaffected. |
-| `GIT_EDITOR`, `VISUAL`, `EDITOR` | Resolved through `git var GIT_EDITOR` (so `core.editor` applies too) and used by `C` and `e`. |
-| `XDG_STATE_HOME` | Base for saved pane widths, in `dot-git/<repo-hash>.json`. Defaults to `~/.local/state`. |
-| `XDG_CACHE_HOME` | Base for the GitHub metadata and avatar cache (`dot-git/github-v2`). Defaults to `~/.cache`. |
-
-Git operations run without interactive prompts (`GIT_TERMINAL_PROMPT=0`), so authenticated pushes and pulls should use SSH or a credential helper. Read-only commands run with `--no-optional-locks`, which keeps dot-git from fighting your other Git tools.
-
-### Optional integrations
-
-| Tool | What it adds |
-| --- | --- |
-| [`delta`](https://github.com/dandavison/delta) | If Git is configured to page diffs through delta, dot-git renders with `delta --color-only` and respects its themes, line numbers, wrap policy and side-by-side settings. |
-| [`difft`](https://github.com/Wilfred/difftastic) | Structural, syntax-aware diffs via `D`. |
-| `gh` or `curl` | GitHub commit metadata, avatars and verified badges. Public repositories work without authentication. |
-| `open` / `xdg-open` | Opening a commit's GitHub URL from the UI. |
-| Your editor | Full-screen editing of the selected file or directory. |
-
-Images are rendered with the iTerm2 inline-image protocol in iTerm2 and WezTerm, the Kitty protocol in kitty and Ghostty, and Unicode half-blocks everywhere else. There is no Sixel path.
-
-## Under the hood
-
-- **Git, not a reimplementation.** Every Git operation is a `git` invocation, with its output parsed strictly. The repository state you see is the state Git reports.
-- **Staging you can trust.** Hunk and line staging patches a copy of the index, checks the index and file fingerprints, then publishes it under the index lock. A moved `HEAD`, a changed file or a stale diff is reported instead of silently overwritten.
-- **A responsive UI.** Snapshot, diff, preview and mutation work runs on a worker with generation-based cancellation; history streams page by page; diff layouts are cached and reflowed on resize; worker wakeups go through a pipe rather than a UI-thread polling loop.
-- **Small surface area.** `#![forbid(unsafe_code)]`, no scripting runtime, no plugins, no configuration language. The only state dot-git writes is your pane widths, plus an optional GitHub metadata/avatar cache.
-- **A terminal citizen.** Alternate screen, bracketed paste, focus events, mouse capture, signal handling and synchronized updates. Below 80 columns the layout collapses to a single pane instead of clipping.
-
-## Development
-
-```sh
-cargo fmt
-cargo clippy --all-targets
-cargo test
-cargo run --release
-```
-
-`rust-toolchain.toml` pins the stable channel with `rustfmt` and `clippy`; `rustfmt.toml` sets `max_width = 100`, and TOML is formatted with `taplo`.
-
-## License
-
-MIT. See the `license` field in [Cargo.toml](Cargo.toml).
-
-<div align="center"><sub>Built with Rust, ratatui, crossterm and syntect.</sub></div>
+[MIT License](./LICENSE)

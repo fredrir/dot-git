@@ -23,20 +23,20 @@ fn execute_commit(repo: &Repo, spec: &CommandSpec) -> Result<String, String> {
     let editor = shlex::try_quote(&editor).map_err(|error| error.to_string())?;
     let editor_status = tempfile::NamedTempFile::new().map_err(|error| error.to_string())?;
     let wrapper = format!(
-        r#"sh -c {editor} dogit-editor "$@" </dev/tty >/dev/tty 2>&1
+        r#"sh -c {editor} dot-git-editor "$@" </dev/tty >/dev/tty 2>&1
 status=$?
-printf '%s' "$status" > "$DOGIT_EDITOR_STATUS"
+printf '%s' "$status" > "$DOT_GIT_EDITOR_STATUS"
 exit "$status""#
     );
     let wrapper = shlex::try_quote(&wrapper).map_err(|error| error.to_string())?;
-    let wrapper = format!("sh -c {wrapper} dogit-editor");
+    let wrapper = format!("sh -c {wrapper} dot-git-editor");
     let output = tempfile::tempfile().map_err(|error| error.to_string())?;
     let status = repo
         .command(spec)
         .arg("--quiet")
         .env("LC_ALL", "C")
         .env("GIT_EDITOR", &wrapper)
-        .env("DOGIT_EDITOR_STATUS", editor_status.path())
+        .env("DOT_GIT_EDITOR_STATUS", editor_status.path())
         .stdin(Stdio::inherit())
         .stdout(output.try_clone().map_err(|error| error.to_string())?)
         .stderr(output.try_clone().map_err(|error| error.to_string())?)
@@ -139,7 +139,7 @@ impl App {
                         .current_dir(&self.repo.root)
                         .arg("-c")
                         .arg(format!("exec {editor} \"$@\""))
-                        .arg("dogit-editor")
+                        .arg("dot-git-editor")
                         .arg(path);
                     let status = command.status().map_err(|error| error.to_string())?;
                     if status.success() {

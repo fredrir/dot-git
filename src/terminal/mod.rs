@@ -16,7 +16,7 @@ pub enum MouseCapture {
 
 pub fn reduced_motion() -> bool {
     [
-        "DOGIT_REDUCED_MOTION",
+        "DOT_GIT_REDUCED_MOTION",
         "PREFERS_REDUCED_MOTION",
         "REDUCE_MOTION",
         "REDUCED_MOTION",

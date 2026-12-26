@@ -742,7 +742,7 @@ impl Repo {
             let mut allowed = tempfile::NamedTempFile::new().ok()?;
             writeln!(
                 allowed,
-                "dogit-configured-key namespaces=\"git\" {algorithm} {key}"
+                "dot-git-configured-key namespaces=\"git\" {algorithm} {key}"
             )
             .ok()?;
             let mut setting = OsString::from("gpg.ssh.allowedSignersFile=");

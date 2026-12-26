@@ -145,7 +145,7 @@ pub const ACTIONS: &[Definition] = &[
     },
     Definition {
         action: Action::Compose,
-        label: "Compose commit in dogit",
+        label: "Compose commit in dot-git",
         key: "c",
     },
     Definition {

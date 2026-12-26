@@ -144,7 +144,7 @@ pub(crate) fn cache_directory() -> Option<PathBuf> {
     std::env::var_os("XDG_CACHE_HOME")
         .map(PathBuf::from)
         .or_else(|| std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".cache")))
-        .map(|base| base.join("dogit/github-v2"))
+        .map(|base| base.join("dot-git/github-v2"))
 }
 
 pub(crate) fn persist(path: &Path, bytes: &[u8]) {
@@ -188,7 +188,7 @@ pub(crate) fn fetch(url: &str, cancel: &AtomicBool) -> Option<Vec<u8>> {
         "--proto",
         "=https",
         "--user-agent",
-        "dogit",
+        "dot-git",
         url,
     ]);
     capture(command, cancel)

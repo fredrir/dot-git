@@ -490,7 +490,7 @@ impl ExactDiff {
             return Err("The diff changed; refresh before staging or unstaging".into());
         }
         let temp_index = tempfile::Builder::new()
-            .prefix("dogit-index-")
+            .prefix("dot-git-index-")
             .tempfile_in(
                 snapshot
                     .index_path

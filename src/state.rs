@@ -50,6 +50,6 @@ impl SavedState {
                 std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".local/state"))
             })?;
         let key = Sha256::digest(root.as_os_str().as_encoded_bytes());
-        Some(base.join("dogit").join(format!("{key:x}.json")))
+        Some(base.join("dot-git").join(format!("{key:x}.json")))
     }
 }

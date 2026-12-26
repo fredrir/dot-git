@@ -1723,7 +1723,7 @@ fn nav(label: &str, detail: &str, status: &str, kind: NavKind) -> NavItem {
 
 pub fn run(directory: &Path, start: Start, mouse: bool) -> Result<(), String> {
     if !io::stdin().is_terminal() || !io::stdout().is_terminal() {
-        return Err("dogit needs an interactive terminal".into());
+        return Err("dot-git needs an interactive terminal".into());
     }
     let repo = Repo::open(directory).map_err(|error| error.to_string())?;
     let mut app = App::new(repo, start);

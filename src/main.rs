@@ -6,7 +6,7 @@ use std::process::ExitCode;
 use clap::builder::styling::{Ansi256Color, Color, RgbColor, Style, Styles};
 use clap::{CommandFactory, Parser, Subcommand};
 use clap_complete::Shell;
-use dogit::theme::{self, ColorDepth, Role};
+use dot_git::theme::{self, ColorDepth, Role};
 
 #[derive(Parser)]
 #[command(version, about = "A Git Workbench", styles = styles(), max_term_width = 100)]
@@ -56,18 +56,23 @@ fn styles() -> Styles {
 fn main() -> ExitCode {
     let cli = Cli::parse();
     if let Some(shell) = cli.completions {
-        clap_complete::generate(shell, &mut Cli::command(), "dogit", &mut std::io::stdout());
+        clap_complete::generate(
+            shell,
+            &mut Cli::command(),
+            "dot-git",
+            &mut std::io::stdout(),
+        );
         return ExitCode::SUCCESS;
     }
     let start = match cli.command {
-        Some(Start::Log) => dogit::app::Start::History,
-        Some(Start::Compare { left, right }) => dogit::app::Start::Compare(left, right),
-        None => dogit::app::Start::Changes,
+        Some(Start::Log) => dot_git::app::Start::History,
+        Some(Start::Compare { left, right }) => dot_git::app::Start::Compare(left, right),
+        None => dot_git::app::Start::Changes,
     };
-    match dogit::app::run(&cli.directory, start, !cli.no_mouse) {
+    match dot_git::app::run(&cli.directory, start, !cli.no_mouse) {
         Ok(()) => ExitCode::SUCCESS,
         Err(message) => {
-            eprintln!("dogit: {message}");
+            eprintln!("dot-git: {message}");
             ExitCode::FAILURE
         }
     }

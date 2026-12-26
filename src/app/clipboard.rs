@@ -33,7 +33,7 @@ impl App {
 }
 
 fn clipboard_command() -> Option<Command> {
-    let words = shlex::split(&std::env::var("DOGIT_CLIPBOARD").ok()?)?;
+    let words = shlex::split(&std::env::var("DOT_GIT_CLIPBOARD").ok()?)?;
     let (program, args) = words.split_first()?;
     let mut command = Command::new(program);
     command.args(args);

@@ -31,7 +31,13 @@ impl App {
                 items: self
                     .available_actions(editor.as_str())
                     .iter()
-                    .map(|definition| nav(definition.label, definition.key, "", NavKind::File))
+                    .map(|definition| {
+                        let key = self
+                            .config
+                            .keybinds
+                            .display_for_action(definition.action, self.view.workspace);
+                        nav(definition.label, &key, "", NavKind::File)
+                    })
                     .collect(),
             },
             Dialog::Confirm {
@@ -224,6 +230,7 @@ impl App {
             toast: toast.as_ref(),
             selected_lines: &self.marked,
             branch_panel: branches::panel(&self.snapshot, &self.branches, self.branch_target()),
+            tab_keys: Workspace::ALL.map(|workspace| self.config.keybinds.workspace_key(workspace)),
         };
         let mut geometry = None;
         let previous_cursor = self.view.diff_cursor;

@@ -435,6 +435,33 @@ impl App {
         Ok(())
     }
 
+    pub(super) fn confirm_active_dialog(&mut self) {
+        let Some(mut dialog) = self.dialog.take() else {
+            return;
+        };
+        if let Dialog::Confirm {
+            action,
+            target,
+            discard,
+            abort,
+            ..
+        } = &mut dialog
+        {
+            if self.operation.is_some() {
+                self.note("Finish the current operation first");
+                self.dialog = Some(dialog);
+                return;
+            }
+            if let Some(guard) = abort.take() {
+                self.command("Abort operation", move |repo| guard.abort(&repo));
+            } else {
+                self.confirmed(*action, target.take(), discard.take());
+            }
+        } else {
+            self.dialog = Some(dialog);
+        }
+    }
+
     pub(super) fn dialog_key(
         &mut self,
         key: KeyEvent,
@@ -444,11 +471,12 @@ impl App {
         let Some(mut dialog) = self.dialog.take() else {
             return Ok(());
         };
-        if key.code == KeyCode::Esc {
+        let dialogs = self.config.keybinds.dialogs.clone();
+        if dialogs.close.matches(key) {
             return Ok(());
         }
         if let Some(editor) = dialog.editor()
-            && editor::copy_key(key)
+            && dialogs.copy_selection.matches(key)
         {
             if key.kind != KeyEventKind::Repeat
                 && let Some(selection) = editor.selection()
@@ -458,7 +486,7 @@ impl App {
             self.dialog = Some(dialog);
             return Ok(());
         }
-        let submit = key.modifiers.is_empty() && key.code == KeyCode::Enter;
+        let submit = dialogs.confirm.matches(key);
         if submit && key.kind == KeyEventKind::Repeat {
             self.dialog = Some(dialog);
             return Ok(());
@@ -468,12 +496,19 @@ impl App {
             .as_ref()
             .and_then(|geometry| geometry.editor)
             .map_or(72, |area| usize::from(area.width));
+        let normalize_ctrl_h = |mut key: KeyEvent| {
+            if key.code == KeyCode::Char('h') && key.modifiers == KeyModifiers::CONTROL {
+                key.code = KeyCode::Backspace;
+                key.modifiers = KeyModifiers::NONE;
+            }
+            key
+        };
         match &mut dialog {
             Dialog::Error { editor, .. } => {
-                if key.code == KeyCode::Enter {
+                if submit {
                     return Ok(());
                 }
-                if key.code == KeyCode::Char('y') && key.modifiers.is_empty() {
+                if dialogs.copy.matches(key) {
                     self.copy_text(editor.as_str().to_owned());
                 } else {
                     let height = self
@@ -481,7 +516,7 @@ impl App {
                         .as_ref()
                         .and_then(|geometry| geometry.editor)
                         .map_or(10, |area| usize::from(area.height));
-                    editor::select_key(editor, key, width, height);
+                    editor::select_key(editor, key, width, height, &dialogs);
                 }
             }
             Dialog::Inspect {
@@ -494,20 +529,23 @@ impl App {
                         geometry.overlay_bounds
                     });
                 let maximum = view::inspection_scroll_max(message, outer);
-                *scroll = match key.code {
-                    KeyCode::Up | KeyCode::Char('k') => scroll.saturating_sub(1),
-                    KeyCode::Down | KeyCode::Char('j') => scroll.saturating_add(1).min(maximum),
-                    KeyCode::PageUp => scroll.saturating_sub(10),
-                    KeyCode::PageDown => scroll.saturating_add(10).min(maximum),
-                    KeyCode::Home => 0,
-                    KeyCode::End => maximum,
-                    KeyCode::Char('y') => {
-                        self.copy_text(message.clone());
-                        *scroll
-                    }
-                    KeyCode::Char('i') | KeyCode::Char('q') | KeyCode::Enter => return Ok(()),
-                    _ => *scroll,
-                };
+                if submit || dialogs.close_inspect.matches(key) {
+                    return Ok(());
+                } else if dialogs.copy.matches(key) {
+                    self.copy_text(message.clone());
+                } else if dialogs.scroll_up.matches(key) {
+                    *scroll = scroll.saturating_sub(1);
+                } else if dialogs.scroll_down.matches(key) {
+                    *scroll = scroll.saturating_add(1).min(maximum);
+                } else if dialogs.page_up.matches(key) {
+                    *scroll = scroll.saturating_sub(10);
+                } else if dialogs.page_down.matches(key) {
+                    *scroll = scroll.saturating_add(10).min(maximum);
+                } else if dialogs.scroll_top.matches(key) {
+                    *scroll = 0;
+                } else if dialogs.scroll_bottom.matches(key) {
+                    *scroll = maximum;
+                }
             }
             Dialog::Compose { editor, amend } => {
                 if submit {
@@ -545,19 +583,38 @@ impl App {
                     }
                     return Ok(());
                 }
-                editor::edit_key(editor, key, width);
+                if dialogs.newline.matches(key) {
+                    editor.insert('\n');
+                } else if dialogs.redo.matches(key) {
+                    editor.redo();
+                } else if dialogs.undo.matches(key) {
+                    editor.undo();
+                } else {
+                    editor::edit_key(editor, normalize_ctrl_h(key), width);
+                }
             }
-            Dialog::Confirm { scroll, detail, .. }
-                if matches!(
-                    key.code,
-                    KeyCode::Up
-                        | KeyCode::Down
-                        | KeyCode::PageUp
-                        | KeyCode::PageDown
-                        | KeyCode::Home
-                        | KeyCode::End
-                ) =>
-            {
+            Dialog::Confirm {
+                action,
+                target,
+                discard,
+                abort,
+                scroll,
+                detail,
+                ..
+            } => {
+                if submit {
+                    if self.operation.is_some() {
+                        self.note("Finish the current operation first");
+                        self.dialog = Some(dialog);
+                        return Ok(());
+                    }
+                    if let Some(guard) = abort.take() {
+                        self.command("Abort operation", move |repo| guard.abort(&repo));
+                    } else {
+                        self.confirmed(*action, target.take(), discard.take());
+                    }
+                    return Ok(());
+                }
                 let body = self
                     .geometry
                     .as_ref()
@@ -565,72 +622,56 @@ impl App {
                         geometry.overlay_bounds
                     });
                 let maximum = view::confirmation_scroll_max(detail, body);
-                *scroll = match key.code {
-                    KeyCode::Up => scroll.saturating_sub(1),
-                    KeyCode::Down => scroll.saturating_add(1).min(maximum),
-                    KeyCode::PageUp => scroll.saturating_sub(8),
-                    KeyCode::PageDown => scroll.saturating_add(8).min(maximum),
-                    KeyCode::Home => 0,
-                    KeyCode::End => maximum,
-                    _ => *scroll,
-                };
-            }
-            Dialog::Confirm {
-                action,
-                target,
-                discard,
-                abort,
-                ..
-            } if key.code == KeyCode::Enter => {
-                if self.operation.is_some() {
-                    self.note("Finish the current operation first");
-                    self.dialog = Some(dialog);
-                    return Ok(());
+                if dialogs.scroll_up.matches(key) {
+                    *scroll = scroll.saturating_sub(1);
+                } else if dialogs.scroll_down.matches(key) {
+                    *scroll = scroll.saturating_add(1).min(maximum);
+                } else if dialogs.page_up.matches(key) {
+                    *scroll = scroll.saturating_sub(8);
+                } else if dialogs.page_down.matches(key) {
+                    *scroll = scroll.saturating_add(8).min(maximum);
+                } else if dialogs.scroll_top.matches(key) {
+                    *scroll = 0;
+                } else if dialogs.scroll_bottom.matches(key) {
+                    *scroll = maximum;
                 }
-                if let Some(guard) = abort.take() {
-                    self.command("Abort operation", move |repo| guard.abort(&repo));
-                } else {
-                    self.confirmed(*action, target.take(), discard.take());
-                }
-                return Ok(());
             }
             Dialog::Actions { editor, selected } => {
                 let actions = self.available_actions(editor.as_str());
-                match key.code {
-                    KeyCode::Enter if submit => {
-                        if let Some(definition) = actions.get(*selected) {
-                            self.action(definition.action, terminal, signals)?;
-                        }
-                        return Ok(());
+                if submit {
+                    if let Some(definition) = actions.get(*selected) {
+                        self.action(definition.action, terminal, signals)?;
                     }
-                    KeyCode::Down if key.modifiers.is_empty() => {
-                        *selected = if *selected >= actions.len().saturating_sub(1) {
-                            0
-                        } else {
-                            *selected + 1
-                        };
+                    return Ok(());
+                } else if dialogs.palette_down.matches(key) {
+                    *selected = if *selected >= actions.len().saturating_sub(1) {
+                        0
+                    } else {
+                        *selected + 1
+                    };
+                } else if dialogs.palette_up.matches(key) {
+                    *selected = if *selected == 0 {
+                        actions.len().saturating_sub(1)
+                    } else {
+                        *selected - 1
+                    };
+                } else if dialogs.palette_page_down.matches(key) {
+                    *selected = selected
+                        .saturating_add(8)
+                        .min(actions.len().saturating_sub(1));
+                } else if dialogs.palette_page_up.matches(key) {
+                    *selected = selected.saturating_sub(8);
+                } else if !dialogs.newline.matches(key) {
+                    let previous = editor.as_str().to_owned();
+                    if dialogs.redo.matches(key) {
+                        editor.redo();
+                    } else if dialogs.undo.matches(key) {
+                        editor.undo();
+                    } else {
+                        editor::edit_single_line_key(editor, normalize_ctrl_h(key), width);
                     }
-                    KeyCode::Up if key.modifiers.is_empty() => {
-                        *selected = if *selected == 0 {
-                            actions.len().saturating_sub(1)
-                        } else {
-                            *selected - 1
-                        };
-                    }
-                    KeyCode::PageDown if key.modifiers.is_empty() => {
-                        *selected = selected
-                            .saturating_add(8)
-                            .min(actions.len().saturating_sub(1))
-                    }
-                    KeyCode::PageUp if key.modifiers.is_empty() => {
-                        *selected = selected.saturating_sub(8)
-                    }
-                    _ => {
-                        let previous = editor.as_str().to_owned();
-                        editor::edit_single_line_key(editor, key, width);
-                        if editor.as_str() != previous {
-                            *selected = 0;
-                        }
+                    if editor.as_str() != previous {
+                        *selected = 0;
                     }
                 }
             }
@@ -718,14 +759,21 @@ impl App {
                     }
                     return Ok(());
                 }
-                editor::edit_single_line_key(editor, key, width);
+                if !dialogs.newline.matches(key) {
+                    if dialogs.redo.matches(key) {
+                        editor.redo();
+                    } else if dialogs.undo.matches(key) {
+                        editor.undo();
+                    } else {
+                        editor::edit_single_line_key(editor, normalize_ctrl_h(key), width);
+                    }
+                }
                 if matches!(prompt, Prompt::Search) && self.query != editor.as_str() {
                     self.query = editor.as_str().to_owned();
                     self.rebuild();
                     self.load_content(true);
                 }
             }
-            _ => {}
         }
         self.dialog = Some(dialog);
         Ok(())

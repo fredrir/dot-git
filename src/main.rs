@@ -24,6 +24,10 @@ struct Cli {
         help = "Generate shell completions"
     )]
     completions: Option<Shell>,
+    #[arg(long, exclusive = true, help = "Print the JSON schema for config.json")]
+    schema: bool,
+    #[arg(long, exclusive = true, help = "Print the default configuration")]
+    default_config: bool,
 }
 
 #[derive(Subcommand)]
@@ -53,6 +57,13 @@ fn styles() -> Styles {
         .context(paint(Role::Muted))
 }
 
+fn print_embedded(content: &str) {
+    print!("{content}");
+    if !content.ends_with('\n') {
+        println!();
+    }
+}
+
 fn main() -> ExitCode {
     let cli = Cli::parse();
     if let Some(shell) = cli.completions {
@@ -62,6 +73,14 @@ fn main() -> ExitCode {
             "dot-git",
             &mut std::io::stdout(),
         );
+        return ExitCode::SUCCESS;
+    }
+    if cli.schema {
+        print_embedded(dot_git::config::SCHEMA_JSON);
+        return ExitCode::SUCCESS;
+    }
+    if cli.default_config {
+        print_embedded(dot_git::config::DEFAULT_CONFIG_JSON);
         return ExitCode::SUCCESS;
     }
     let start = match cli.command {

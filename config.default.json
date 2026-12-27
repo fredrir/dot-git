@@ -1,0 +1,213 @@
+{
+  "$schema": "./config.schema.json",
+  "keybinds": {
+    "quit": [
+      "q",
+      "ctrl+c"
+    ],
+    "back": "esc",
+    "leave": "backspace",
+    "command_palette": [
+      ":",
+      "?",
+      "ctrl+p"
+    ],
+    "search": "/",
+    "confirm": "enter",
+    "focus_next": "tab",
+    "focus_prev": "shift+tab",
+    "shrink_navigator": "ctrl+left",
+    "grow_navigator": "ctrl+right",
+    "move_up": [
+      "up",
+      "k"
+    ],
+    "move_down": [
+      "down",
+      "j"
+    ],
+    "move_left": [
+      "left",
+      "h"
+    ],
+    "move_right": [
+      "right",
+      "l"
+    ],
+    "page_up": "pageup",
+    "page_down": "pagedown",
+    "move_top": "home",
+    "move_bottom": "end",
+    "jump_top": "shift+up",
+    "jump_bottom": "shift+down",
+    "workspace_changes": "1",
+    "workspace_history": "2",
+    "workspace_branches": "3",
+    "workspace_stashes": "4",
+    "workspace_worktrees": "5",
+    "workspace_compare": "6",
+    "compare": null,
+    "refresh": "ctrl+r",
+    "copy": "y",
+    "toggle_files": "v",
+    "compose": {
+      "key": "c",
+      "ignore_case": false
+    },
+    "commit": {
+      "key": "C",
+      "ignore_case": false
+    },
+    "amend": "a",
+    "fetch": "f",
+    "pull": {
+      "key": "p",
+      "ignore_case": false
+    },
+    "push": {
+      "key": "P",
+      "ignore_case": false
+    },
+    "create_branch": "n",
+    "stash_save": "z",
+    "merge": "m",
+    "rebase": {
+      "key": "R",
+      "ignore_case": false
+    },
+    "continue": [
+      "ctrl+g",
+      "ctrl+enter"
+    ],
+    "abort": null,
+    "changes": {
+      "toggle_stage": "space",
+      "toggle_stage_all": "shift+space",
+      "stage": null,
+      "unstage": null,
+      "stage_file": {
+        "key": "S",
+        "ignore_case": false
+      },
+      "unstage_file": {
+        "key": "U",
+        "ignore_case": false
+      },
+      "show_staged": {
+        "key": "s",
+        "ignore_case": false
+      },
+      "show_unstaged": {
+        "key": "u",
+        "ignore_case": false
+      },
+      "discard": {
+        "key": "d",
+        "ignore_case": false
+      },
+      "toggle_side": "b",
+      "edit": "e"
+    },
+    "diff": {
+      "prev_hunk": "[",
+      "next_hunk": "]",
+      "mark_line": "space",
+      "select_up": "shift+up",
+      "select_down": "shift+down",
+      "toggle_split": "t",
+      "toggle_structural": {
+        "key": "D",
+        "ignore_case": false
+      }
+    },
+    "history": {
+      "inspect": "i",
+      "pin_commit": "space",
+      "compare_selected": "=",
+      "follow_parent": "[",
+      "follow_child": "]",
+      "load_more": "+",
+      "cherry_pick": "x",
+      "revert": {
+        "key": "r",
+        "ignore_case": false
+      }
+    },
+    "branches": {
+      "switch": "s",
+      "rename": {
+        "key": "r",
+        "ignore_case": false
+      },
+      "set_upstream": "u",
+      "delete": {
+        "key": "d",
+        "ignore_case": false
+      }
+    },
+    "stashes": {
+      "apply": "s",
+      "pop": {
+        "key": "p",
+        "ignore_case": false
+      },
+      "drop": {
+        "key": "d",
+        "ignore_case": false
+      }
+    },
+    "worktrees": {
+      "switch": "s"
+    },
+    "dialogs": {
+      "close": "esc",
+      "confirm": "enter",
+      "close_inspect": [
+        "i",
+        "q"
+      ],
+      "copy": "y",
+      "copy_selection": [
+        "ctrl+c",
+        "ctrl+shift+c",
+        "super+c",
+        "meta+c",
+        "ctrl+insert"
+      ],
+      "scroll_up": [
+        "up",
+        "k"
+      ],
+      "scroll_down": [
+        "down",
+        "j"
+      ],
+      "page_up": "pageup",
+      "page_down": "pagedown",
+      "scroll_top": "home",
+      "scroll_bottom": "end",
+      "palette_up": "up",
+      "palette_down": "down",
+      "palette_page_up": "pageup",
+      "palette_page_down": "pagedown",
+      "newline": [
+        "shift+enter",
+        "alt+enter",
+        "ctrl+j",
+        "ctrl+m"
+      ],
+      "undo": [
+        "ctrl+z",
+        "super+z",
+        "ctrl+_",
+        "ctrl+/",
+        "ctrl+7"
+      ],
+      "redo": [
+        "ctrl+shift+z",
+        "super+shift+z",
+        "alt+_"
+      ]
+    }
+  }
+}

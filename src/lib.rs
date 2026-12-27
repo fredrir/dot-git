@@ -3,6 +3,7 @@
 pub mod actions;
 pub mod app;
 pub mod commit;
+pub mod config;
 pub mod diff;
 mod editor;
 pub mod git;

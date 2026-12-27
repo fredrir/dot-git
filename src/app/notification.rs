@@ -2,9 +2,12 @@ use super::*;
 
 pub(super) const LIFETIME: Duration = Duration::from_secs(5);
 const QUICK_LIFETIME: Duration = Duration::from_millis(1500);
+const ERROR_LIFETIME: Duration = Duration::from_secs(8);
 
 pub(super) struct Notification {
     pub title: String,
+    pub detail: Option<String>,
+    pub kind: view::ToastKind,
     pub started: Instant,
     pub lifetime: Duration,
 }
@@ -13,6 +16,8 @@ impl Notification {
     pub fn new(title: impl Into<String>) -> Self {
         Self {
             title: title.into(),
+            detail: None,
+            kind: view::ToastKind::Success,
             started: Instant::now(),
             lifetime: LIFETIME,
         }
@@ -21,15 +26,28 @@ impl Notification {
     pub fn quick(title: impl Into<String>) -> Self {
         Self {
             title: title.into(),
+            detail: None,
+            kind: view::ToastKind::Success,
             started: Instant::now(),
             lifetime: QUICK_LIFETIME,
+        }
+    }
+
+    pub fn error(title: impl Into<String>, detail: impl Into<String>) -> Self {
+        Self {
+            title: title.into(),
+            detail: Some(detail.into()),
+            kind: view::ToastKind::Error,
+            started: Instant::now(),
+            lifetime: ERROR_LIFETIME,
         }
     }
 
     pub fn view(&self, reduced_motion: bool) -> view::ToastView<'_> {
         view::ToastView {
             title: &self.title,
-            loading: false,
+            detail: self.detail.as_deref(),
+            kind: self.kind,
             elapsed: self.started.elapsed(),
             reduced_motion,
             lifetime: self.lifetime,
@@ -54,7 +72,8 @@ impl PendingOperation {
     pub(super) fn view(&self, reduced_motion: bool) -> view::ToastView<'_> {
         view::ToastView {
             title: &self.label,
-            loading: true,
+            detail: None,
+            kind: view::ToastKind::Loading,
             elapsed: self.started.elapsed(),
             reduced_motion,
             lifetime: LIFETIME,

@@ -1,0 +1,1105 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://raw.githubusercontent.com/fredrir/dot-git/main/config.schema.json",
+  "title": "dot-git Configuration",
+  "description": "Configuration for dot-git, loaded from $XDG_CONFIG_HOME/dot-git/config.json (falling back to ~/.config/dot-git/config.json). Unspecified keys inherit defaults from config.default.json.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "JSON Schema path or URL for editor validation and autocompletion."
+    },
+    "keybinds": {
+      "$ref": "#/definitions/keybinds"
+    }
+  },
+  "definitions": {
+    "keyString": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^(([cC][tT][rR][lL]|[cC][oO][nN][tT][rR][oO][lL]|[sS][hH][iI][fF][tT]|[aA][lL][tT]|[oO][pP][tT]([iI][oO][nN])?|[sS][uU][pP][eE][rR]|[cC][mM][dD]|[cC][oO][mM][mM][aA][nN][dD]|[wW][iI][nN]|[mM][eE][tT][aA])\\+)*([sS][pP][aA][cC][eE]|[eE][nN][tT][eE][rR]|[rR][eE][tT][uU][rR][nN]|[cC][rR]|[eE][sS][cC]([aA][pP][eE])?|([bB][aA][cC][kK])?[tT][aA][bB]|[bB][aA][cC][kK][sS][pP][aA][cC][eE]|[bB][sS]|[dD][eE][lL]([eE][tT][eE])?|[iI][nN][sS]([eE][rR][tT])?|[uU][pP]|[dD][oO][wW][nN]|[lL][eE][fF][tT]|[rR][iI][gG][hH][tT]|[hH][oO][mM][eE]|[eE][nN][dD]|[pP][aA][gG][eE]_?[uU][pP]|[pP][gG][uU][pP]|[pP][aA][gG][eE]_?[dD][oO][wW][nN]|[pP][gG][dD][nN]|[pP][lL][uU][sS]|[fF]([1-9]|1[0-9]|2[0-4])|[^\\s\\x00-\\x1f\\x7f])$",
+      "description": "A key specification with optional modifiers joined by '+' (ctrl, shift, alt/opt, super/cmd, meta) and a key name (space, enter, esc, tab, backtab, backspace, delete, insert, up, down, left, right, home, end, pageup, pagedown, plus, f1-f24) or a single printable character.",
+      "examples": [
+        "q",
+        "ctrl+c",
+        "shift+space",
+        "ctrl+left",
+        "enter",
+        "esc"
+      ]
+    },
+    "keyEntryObject": {
+      "type": "object",
+      "description": "A keybinding with explicit matching options.",
+      "additionalProperties": false,
+      "required": [
+        "key"
+      ],
+      "properties": {
+        "key": {
+          "$ref": "#/definitions/keyString"
+        },
+        "ignore_case": {
+          "type": "boolean",
+          "default": true,
+          "description": "Whether letter case is ignored when matching this key. Defaults to true (for example, \"s\" matches both \"s\" and \"S\"). Set to false to require exact case."
+        }
+      }
+    },
+    "keyEntry": {
+      "description": "A single keybinding, either as a key string (ignore_case defaults to true) or as an object with explicit options.",
+      "oneOf": [
+        {
+          "$ref": "#/definitions/keyString"
+        },
+        {
+          "$ref": "#/definitions/keyEntryObject"
+        }
+      ]
+    },
+    "keybind": {
+      "description": "A single keybinding, an array of keybindings, or null / [] to unbind the action.",
+      "oneOf": [
+        {
+          "$ref": "#/definitions/keyString"
+        },
+        {
+          "$ref": "#/definitions/keyEntryObject"
+        },
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/keyEntry"
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "keybinds": {
+      "type": "object",
+      "description": "Keybinding configuration. Global keybinds sit directly under \"keybinds\"; view-specific keybinds are grouped under their context.",
+      "additionalProperties": false,
+      "properties": {
+        "quit": {
+          "description": "Quit dot-git when no Git operation is running.",
+          "default": [
+            "q",
+            "ctrl+c"
+          ],
+          "allOf": [
+            {
+              "$ref": "#/definitions/keybind"
+            }
+          ]
+        },
+        "back": {
+          "description": "Dismiss toast, clear marked lines, clear search, leave open commit or branch, or quit.",
+          "default": "esc",
+          "allOf": [
+            {
+              "$ref": "#/definitions/keybind"
+            }
+          ]
+        },
+        "leave": {
+          "description": "Leave an open commit or branch.",
+          "default": "backspace",
+          "allOf": [
+            {
+              "$ref": "#/definitions/keybind"
+            }
+          ]
+        },
+        "command_palette": {
+          "description": "Open the command palette and searchable key reference.",
+          "default": [
+            ":",
+            "?",
+            "ctrl+p"
+          ],
+          "allOf": [
+            {
+              "$ref": "#/definitions/keybind"
+            }
+          ]
+        },
+        "search": {
+          "description": "Search and filter the current list.",
+          "default": "/",
+          "allOf": [
+            {
+              "$ref": "#/definitions/keybind"
+            }
+          ]
+        },
+        "confirm": {
+          "description": "Open the selected commit, branch, or worktree, toggle a folder, activate a commit detail field, or focus the diff canvas.",
+          "default": "enter",
+          "allOf": [
+            {
+              "$ref": "#/definitions/keybind"
+            }
+          ]
+        },
+        "focus_next": {
+          "description": "Cycle focus to the next pane.",
+          "default": "tab",
+          "allOf": [
+            {
+              "$ref": "#/definitions/keybind"
+            }
+          ]
+        },
+        "focus_prev": {
+          "description": "Cycle focus to the previous pane.",
+          "default": "shift+tab",
+          "allOf": [
+            {
+              "$ref": "#/definitions/keybind"
+            }
+          ]
+        },
+        "shrink_navigator": {
+          "description": "Shrink the navigator pane width.",
+          "default": "ctrl+left",
+          "allOf": [
+            {
+              "$ref": "#/definitions/keybind"
+            }
+          ]
+        },
+        "grow_navigator": {
+          "description": "Grow the navigator pane width.",
+          "default": "ctrl+right",
+          "allOf": [
+            {
+              "$ref": "#/definitions/keybind"
+            }
+          ]
+        },
+        "move_up": {
+          "description": "Move the selection cursor up or move to the previous diff hunk.",
+          "default": [
+            "up",
+            "k"
+          ],
+          "allOf": [
+            {
+              "$ref": "#/definitions/keybind"
+            }
+          ]
+        },
+        "move_down": {
+          "description": "Move the selection cursor down or move to the next diff hunk.",
+          "default": [
+            "down",
+            "j"
+          ],
+          "allOf": [
+            {
+              "$ref": "#/definitions/keybind"
+            }
+          ]
+        },
+        "move_left": {
+          "description": "Collapse folder, scroll diff left, move focus left, or switch to the previous workspace.",
+          "default": [
+            "left",
+            "h"
+          ],
+          "allOf": [
+            {
+              "$ref": "#/definitions/keybind"
+            }
+          ]
+        },
+        "move_right": {
+          "description": "Open commit, scroll diff right, move focus right, or switch to the next workspace.",
+          "default": [
+            "right",
+            "l"
+          ],
+          "allOf": [
+            {
+              "$ref": "#/definitions/keybind"
+            }
+          ]
+        },
+        "page_up": {
+          "description": "Scroll or move the selection one page up.",
+          "default": "pageup",
+          "allOf": [
+            {
+              "$ref": "#/definitions/keybind"
+            }
+          ]
+        },
+        "page_down": {
+          "description": "Scroll or move the selection one page down.",
+          "default": "pagedown",
+          "allOf": [
+            {
+              "$ref": "#/definitions/keybind"
+            }
+          ]
+        },
+        "move_top": {
+          "description": "Jump to the top of the current list or diff.",
+          "default": "home",
+          "allOf": [
+            {
+              "$ref": "#/definitions/keybind"
+            }
+          ]
+        },
+        "move_bottom": {
+          "description": "Jump to the bottom of the current list or diff.",
+          "default": "end",
+          "allOf": [
+            {
+              "$ref": "#/definitions/keybind"
+            }
+          ]
+        },
+        "jump_top": {
+          "description": "Jump to the top of the navigator (or wrap to the bottom when already at the top).",
+          "default": "shift+up",
+          "allOf": [
+            {
+              "$ref": "#/definitions/keybind"
+            }
+          ]
+        },
+        "jump_bottom": {
+          "description": "Jump to the bottom of the navigator (or wrap to the top when already at the bottom).",
+          "default": "shift+down",
+          "allOf": [
+            {
+              "$ref": "#/definitions/keybind"
+            }
+          ]
+        },
+        "workspace_changes": {
+          "description": "Switch to the Changes workspace.",
+          "default": "1",
+          "allOf": [
+            {
+              "$ref": "#/definitions/keybind"
+            }
+          ]
+        },
+        "workspace_history": {
+          "description": "Switch to the History workspace.",
+          "default": "2",
+          "allOf": [
+            {
+              "$ref": "#/definitions/keybind"
+            }
+          ]
+        },
+        "workspace_branches": {
+          "description": "Switch to the Branches workspace.",
+          "default": "3",
+          "allOf": [
+            {
+              "$ref": "#/definitions/keybind"
+            }
+          ]
+        },
+        "workspace_stashes": {
+          "description": "Switch to the Stashes workspace.",
+          "default": "4",
+          "allOf": [
+            {
+              "$ref": "#/definitions/keybind"
+            }
+          ]
+        },
+        "workspace_worktrees": {
+          "description": "Switch to the Worktrees workspace.",
+          "default": "5",
+          "allOf": [
+            {
+              "$ref": "#/definitions/keybind"
+            }
+          ]
+        },
+        "workspace_compare": {
+          "description": "Switch to the Compare workspace.",
+          "default": "6",
+          "allOf": [
+            {
+              "$ref": "#/definitions/keybind"
+            }
+          ]
+        },
+        "compare": {
+          "description": "Prompt for two revisions to compare.",
+          "default": null,
+          "allOf": [
+            {
+              "$ref": "#/definitions/keybind"
+            }
+          ]
+        },
+        "refresh": {
+          "description": "Refresh the repository state and re-read diff settings.",
+          "default": "ctrl+r",
+          "allOf": [
+            {
+              "$ref": "#/definitions/keybind"
+            }
+          ]
+        },
+        "copy": {
+          "description": "Copy the selected path, branch name, stash ref, or short commit hash.",
+          "default": "y",
+          "allOf": [
+            {
+              "$ref": "#/definitions/keybind"
+            }
+          ]
+        },
+        "toggle_files": {
+          "description": "Toggle between changed files and the full file explorer.",
+          "default": "v",
+          "allOf": [
+            {
+              "$ref": "#/definitions/keybind"
+            }
+          ]
+        },
+        "compose": {
+          "description": "Compose a commit message inside dot-git.",
+          "default": {
+            "key": "c",
+            "ignore_case": false
+          },
+          "allOf": [
+            {
+              "$ref": "#/definitions/keybind"
+            }
+          ]
+        },
+        "commit": {
+          "description": "Commit staged changes using Git's configured editor.",
+          "default": {
+            "key": "C",
+            "ignore_case": false
+          },
+          "allOf": [
+            {
+              "$ref": "#/definitions/keybind"
+            }
+          ]
+        },
+        "amend": {
+          "description": "Amend the last commit.",
+          "default": "a",
+          "allOf": [
+            {
+              "$ref": "#/definitions/keybind"
+            }
+          ]
+        },
+        "fetch": {
+          "description": "Fetch from remotes.",
+          "default": "f",
+          "allOf": [
+            {
+              "$ref": "#/definitions/keybind"
+            }
+          ]
+        },
+        "pull": {
+          "description": "Pull from upstream.",
+          "default": {
+            "key": "p",
+            "ignore_case": false
+          },
+          "allOf": [
+            {
+              "$ref": "#/definitions/keybind"
+            }
+          ]
+        },
+        "push": {
+          "description": "Push the current or selected branch.",
+          "default": {
+            "key": "P",
+            "ignore_case": false
+          },
+          "allOf": [
+            {
+              "$ref": "#/definitions/keybind"
+            }
+          ]
+        },
+        "create_branch": {
+          "description": "Create a new branch.",
+          "default": "n",
+          "allOf": [
+            {
+              "$ref": "#/definitions/keybind"
+            }
+          ]
+        },
+        "stash_save": {
+          "description": "Stash tracked and untracked changes.",
+          "default": "z",
+          "allOf": [
+            {
+              "$ref": "#/definitions/keybind"
+            }
+          ]
+        },
+        "merge": {
+          "description": "Merge a revision into the current branch.",
+          "default": "m",
+          "allOf": [
+            {
+              "$ref": "#/definitions/keybind"
+            }
+          ]
+        },
+        "rebase": {
+          "description": "Rebase the current branch onto a revision.",
+          "default": {
+            "key": "R",
+            "ignore_case": false
+          },
+          "allOf": [
+            {
+              "$ref": "#/definitions/keybind"
+            }
+          ]
+        },
+        "continue": {
+          "description": "Continue an in-progress merge, rebase, cherry-pick, or revert.",
+          "default": [
+            "ctrl+g",
+            "ctrl+enter"
+          ],
+          "allOf": [
+            {
+              "$ref": "#/definitions/keybind"
+            }
+          ]
+        },
+        "abort": {
+          "description": "Abort an in-progress Git operation.",
+          "default": null,
+          "allOf": [
+            {
+              "$ref": "#/definitions/keybind"
+            }
+          ]
+        },
+        "changes": {
+          "$ref": "#/definitions/changesKeybinds"
+        },
+        "diff": {
+          "$ref": "#/definitions/diffKeybinds"
+        },
+        "history": {
+          "$ref": "#/definitions/historyKeybinds"
+        },
+        "branches": {
+          "$ref": "#/definitions/branchesKeybinds"
+        },
+        "stashes": {
+          "$ref": "#/definitions/stashesKeybinds"
+        },
+        "worktrees": {
+          "$ref": "#/definitions/worktreesKeybinds"
+        },
+        "dialogs": {
+          "$ref": "#/definitions/dialogKeybinds"
+        }
+      }
+    },
+    "changesKeybinds": {
+      "type": "object",
+      "description": "Keybindings active in the Changes workspace.",
+      "additionalProperties": false,
+      "properties": {
+        "toggle_stage": {
+          "description": "Toggle staging for the selected file or directory.",
+          "default": "space",
+          "allOf": [
+            {
+              "$ref": "#/definitions/keybind"
+            }
+          ]
+        },
+        "toggle_stage_all": {
+          "description": "Stage all changes, or unstage all when nothing is unstaged.",
+          "default": "shift+space",
+          "allOf": [
+            {
+              "$ref": "#/definitions/keybind"
+            }
+          ]
+        },
+        "stage": {
+          "description": "Stage the selected file, current diff hunk, or marked lines.",
+          "default": null,
+          "allOf": [
+            {
+              "$ref": "#/definitions/keybind"
+            }
+          ]
+        },
+        "unstage": {
+          "description": "Unstage the selected file, current diff hunk, or marked lines.",
+          "default": null,
+          "allOf": [
+            {
+              "$ref": "#/definitions/keybind"
+            }
+          ]
+        },
+        "stage_file": {
+          "description": "Stage the whole selected file or directory.",
+          "default": {
+            "key": "S",
+            "ignore_case": false
+          },
+          "allOf": [
+            {
+              "$ref": "#/definitions/keybind"
+            }
+          ]
+        },
+        "unstage_file": {
+          "description": "Unstage the whole selected file or directory.",
+          "default": {
+            "key": "U",
+            "ignore_case": false
+          },
+          "allOf": [
+            {
+              "$ref": "#/definitions/keybind"
+            }
+          ]
+        },
+        "show_staged": {
+          "description": "Toggle filtering to staged files.",
+          "default": {
+            "key": "s",
+            "ignore_case": false
+          },
+          "allOf": [
+            {
+              "$ref": "#/definitions/keybind"
+            }
+          ]
+        },
+        "show_unstaged": {
+          "description": "Toggle filtering to unstaged files.",
+          "default": {
+            "key": "u",
+            "ignore_case": false
+          },
+          "allOf": [
+            {
+              "$ref": "#/definitions/keybind"
+            }
+          ]
+        },
+        "discard": {
+          "description": "Unstage a staged file, or discard unstaged changes after confirmation.",
+          "default": {
+            "key": "d",
+            "ignore_case": false
+          },
+          "allOf": [
+            {
+              "$ref": "#/definitions/keybind"
+            }
+          ]
+        },
+        "toggle_side": {
+          "description": "Switch between the unstaged and staged diff.",
+          "default": "b",
+          "allOf": [
+            {
+              "$ref": "#/definitions/keybind"
+            }
+          ]
+        },
+        "edit": {
+          "description": "Open the selected file or directory in $GIT_EDITOR.",
+          "default": "e",
+          "allOf": [
+            {
+              "$ref": "#/definitions/keybind"
+            }
+          ]
+        }
+      }
+    },
+    "diffKeybinds": {
+      "type": "object",
+      "description": "Keybindings for diff navigation, line marking, and diff display modes.",
+      "additionalProperties": false,
+      "properties": {
+        "prev_hunk": {
+          "description": "Jump to the previous diff hunk.",
+          "default": "[",
+          "allOf": [
+            {
+              "$ref": "#/definitions/keybind"
+            }
+          ]
+        },
+        "next_hunk": {
+          "description": "Jump to the next diff hunk.",
+          "default": "]",
+          "allOf": [
+            {
+              "$ref": "#/definitions/keybind"
+            }
+          ]
+        },
+        "mark_line": {
+          "description": "Mark or unmark the changed line under the cursor in the diff pane.",
+          "default": "space",
+          "allOf": [
+            {
+              "$ref": "#/definitions/keybind"
+            }
+          ]
+        },
+        "select_up": {
+          "description": "Move up in the diff pane while marking changed lines.",
+          "default": "shift+up",
+          "allOf": [
+            {
+              "$ref": "#/definitions/keybind"
+            }
+          ]
+        },
+        "select_down": {
+          "description": "Move down in the diff pane while marking changed lines.",
+          "default": "shift+down",
+          "allOf": [
+            {
+              "$ref": "#/definitions/keybind"
+            }
+          ]
+        },
+        "toggle_split": {
+          "description": "Toggle between unified and split side-by-side diff.",
+          "default": "t",
+          "allOf": [
+            {
+              "$ref": "#/definitions/keybind"
+            }
+          ]
+        },
+        "toggle_structural": {
+          "description": "Toggle structural diff with difftastic.",
+          "default": {
+            "key": "D",
+            "ignore_case": false
+          },
+          "allOf": [
+            {
+              "$ref": "#/definitions/keybind"
+            }
+          ]
+        }
+      }
+    },
+    "historyKeybinds": {
+      "type": "object",
+      "description": "Keybindings active in the History workspace.",
+      "additionalProperties": false,
+      "properties": {
+        "inspect": {
+          "description": "Inspect the full commit message.",
+          "default": "i",
+          "allOf": [
+            {
+              "$ref": "#/definitions/keybind"
+            }
+          ]
+        },
+        "pin_commit": {
+          "description": "Pin or unpin the selected commit as the comparison base.",
+          "default": "space",
+          "allOf": [
+            {
+              "$ref": "#/definitions/keybind"
+            }
+          ]
+        },
+        "compare_selected": {
+          "description": "Compare the selected commit with the pinned base or HEAD.",
+          "default": "=",
+          "allOf": [
+            {
+              "$ref": "#/definitions/keybind"
+            }
+          ]
+        },
+        "follow_parent": {
+          "description": "Follow the selected commit's first parent.",
+          "default": "[",
+          "allOf": [
+            {
+              "$ref": "#/definitions/keybind"
+            }
+          ]
+        },
+        "follow_child": {
+          "description": "Follow the selected commit's child.",
+          "default": "]",
+          "allOf": [
+            {
+              "$ref": "#/definitions/keybind"
+            }
+          ]
+        },
+        "load_more": {
+          "description": "Load more commit history.",
+          "default": "+",
+          "allOf": [
+            {
+              "$ref": "#/definitions/keybind"
+            }
+          ]
+        },
+        "cherry_pick": {
+          "description": "Cherry-pick the selected commit.",
+          "default": "x",
+          "allOf": [
+            {
+              "$ref": "#/definitions/keybind"
+            }
+          ]
+        },
+        "revert": {
+          "description": "Revert the selected commit.",
+          "default": {
+            "key": "r",
+            "ignore_case": false
+          },
+          "allOf": [
+            {
+              "$ref": "#/definitions/keybind"
+            }
+          ]
+        }
+      }
+    },
+    "branchesKeybinds": {
+      "type": "object",
+      "description": "Keybindings active in the Branches workspace.",
+      "additionalProperties": false,
+      "properties": {
+        "switch": {
+          "description": "Switch to the selected branch.",
+          "default": "s",
+          "allOf": [
+            {
+              "$ref": "#/definitions/keybind"
+            }
+          ]
+        },
+        "rename": {
+          "description": "Rename the selected branch.",
+          "default": {
+            "key": "r",
+            "ignore_case": false
+          },
+          "allOf": [
+            {
+              "$ref": "#/definitions/keybind"
+            }
+          ]
+        },
+        "set_upstream": {
+          "description": "Set or clear the selected branch's upstream.",
+          "default": "u",
+          "allOf": [
+            {
+              "$ref": "#/definitions/keybind"
+            }
+          ]
+        },
+        "delete": {
+          "description": "Delete the selected branch (with confirmation).",
+          "default": {
+            "key": "d",
+            "ignore_case": false
+          },
+          "allOf": [
+            {
+              "$ref": "#/definitions/keybind"
+            }
+          ]
+        }
+      }
+    },
+    "stashesKeybinds": {
+      "type": "object",
+      "description": "Keybindings active in the Stashes workspace.",
+      "additionalProperties": false,
+      "properties": {
+        "apply": {
+          "description": "Apply the selected stash.",
+          "default": "s",
+          "allOf": [
+            {
+              "$ref": "#/definitions/keybind"
+            }
+          ]
+        },
+        "pop": {
+          "description": "Pop the selected stash.",
+          "default": {
+            "key": "p",
+            "ignore_case": false
+          },
+          "allOf": [
+            {
+              "$ref": "#/definitions/keybind"
+            }
+          ]
+        },
+        "drop": {
+          "description": "Drop the selected stash (with confirmation).",
+          "default": {
+            "key": "d",
+            "ignore_case": false
+          },
+          "allOf": [
+            {
+              "$ref": "#/definitions/keybind"
+            }
+          ]
+        }
+      }
+    },
+    "worktreesKeybinds": {
+      "type": "object",
+      "description": "Keybindings active in the Worktrees workspace.",
+      "additionalProperties": false,
+      "properties": {
+        "switch": {
+          "description": "Switch to the selected worktree.",
+          "default": "s",
+          "allOf": [
+            {
+              "$ref": "#/definitions/keybind"
+            }
+          ]
+        }
+      }
+    },
+    "dialogKeybinds": {
+      "type": "object",
+      "description": "Keybindings active inside overlays and dialogs.",
+      "additionalProperties": false,
+      "properties": {
+        "close": {
+          "description": "Cancel or close the active dialog.",
+          "default": "esc",
+          "allOf": [
+            {
+              "$ref": "#/definitions/keybind"
+            }
+          ]
+        },
+        "confirm": {
+          "description": "Confirm or submit the active dialog.",
+          "default": "enter",
+          "allOf": [
+            {
+              "$ref": "#/definitions/keybind"
+            }
+          ]
+        },
+        "close_inspect": {
+          "description": "Additional keys that close the commit message inspection dialog.",
+          "default": [
+            "i",
+            "q"
+          ],
+          "allOf": [
+            {
+              "$ref": "#/definitions/keybind"
+            }
+          ]
+        },
+        "copy": {
+          "description": "Copy the commit message or error text in inspection and error dialogs.",
+          "default": "y",
+          "allOf": [
+            {
+              "$ref": "#/definitions/keybind"
+            }
+          ]
+        },
+        "copy_selection": {
+          "description": "Copy the selected text inside a dialog editor.",
+          "default": [
+            "ctrl+c",
+            "ctrl+shift+c",
+            "super+c",
+            "meta+c",
+            "ctrl+insert"
+          ],
+          "allOf": [
+            {
+              "$ref": "#/definitions/keybind"
+            }
+          ]
+        },
+        "scroll_up": {
+          "description": "Scroll up one line in inspection, confirmation, and error dialogs.",
+          "default": [
+            "up",
+            "k"
+          ],
+          "allOf": [
+            {
+              "$ref": "#/definitions/keybind"
+            }
+          ]
+        },
+        "scroll_down": {
+          "description": "Scroll down one line in inspection, confirmation, and error dialogs.",
+          "default": [
+            "down",
+            "j"
+          ],
+          "allOf": [
+            {
+              "$ref": "#/definitions/keybind"
+            }
+          ]
+        },
+        "page_up": {
+          "description": "Scroll up one page in inspection, confirmation, and error dialogs.",
+          "default": "pageup",
+          "allOf": [
+            {
+              "$ref": "#/definitions/keybind"
+            }
+          ]
+        },
+        "page_down": {
+          "description": "Scroll down one page in inspection, confirmation, and error dialogs.",
+          "default": "pagedown",
+          "allOf": [
+            {
+              "$ref": "#/definitions/keybind"
+            }
+          ]
+        },
+        "scroll_top": {
+          "description": "Jump to the top of inspection, confirmation, and error dialogs.",
+          "default": "home",
+          "allOf": [
+            {
+              "$ref": "#/definitions/keybind"
+            }
+          ]
+        },
+        "scroll_bottom": {
+          "description": "Jump to the bottom of inspection, confirmation, and error dialogs.",
+          "default": "end",
+          "allOf": [
+            {
+              "$ref": "#/definitions/keybind"
+            }
+          ]
+        },
+        "palette_up": {
+          "description": "Move up in the command palette list.",
+          "default": "up",
+          "allOf": [
+            {
+              "$ref": "#/definitions/keybind"
+            }
+          ]
+        },
+        "palette_down": {
+          "description": "Move down in the command palette list.",
+          "default": "down",
+          "allOf": [
+            {
+              "$ref": "#/definitions/keybind"
+            }
+          ]
+        },
+        "palette_page_up": {
+          "description": "Page up in the command palette list.",
+          "default": "pageup",
+          "allOf": [
+            {
+              "$ref": "#/definitions/keybind"
+            }
+          ]
+        },
+        "palette_page_down": {
+          "description": "Page down in the command palette list.",
+          "default": "pagedown",
+          "allOf": [
+            {
+              "$ref": "#/definitions/keybind"
+            }
+          ]
+        },
+        "newline": {
+          "description": "Insert a newline in the commit composer.",
+          "default": [
+            "shift+enter",
+            "alt+enter",
+            "ctrl+j",
+            "ctrl+m"
+          ],
+          "allOf": [
+            {
+              "$ref": "#/definitions/keybind"
+            }
+          ]
+        },
+        "undo": {
+          "description": "Undo the last edit in a dialog editor.",
+          "default": [
+            "ctrl+z",
+            "super+z",
+            "ctrl+_",
+            "ctrl+/",
+            "ctrl+7"
+          ],
+          "allOf": [
+            {
+              "$ref": "#/definitions/keybind"
+            }
+          ]
+        },
+        "redo": {
+          "description": "Redo the last undone edit in a dialog editor.",
+          "default": [
+            "ctrl+shift+z",
+            "super+shift+z",
+            "alt+_"
+          ],
+          "allOf": [
+            {
+              "$ref": "#/definitions/keybind"
+            }
+          ]
+        }
+      }
+    }
+  }
+}

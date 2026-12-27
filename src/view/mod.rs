@@ -40,7 +40,7 @@ pub use navigator::{NavLayout, nav_horizontal_limit};
 pub use overlay::confirmation_scroll_max;
 pub use overlay::inspection_scroll_max;
 pub use scrollbar::{OverlayScroll, ScrollRegion, Scrollbar, ScrollbarDrag};
-pub use toast::ToastView;
+pub use toast::{ToastKind, ToastView};
 pub(crate) use wrap::configured_diff_layout_cancellable;
 pub use wrap::{DiffLayout, DiffPaint, configured_diff_layout};
 
@@ -347,6 +347,7 @@ pub struct RenderData<'a> {
     pub toast: Option<&'a ToastView<'a>>,
     pub selected_lines: &'a BTreeSet<usize>,
     pub branch_panel: Option<BranchPanel<'a>>,
+    pub tab_keys: [Option<&'a str>; 6],
 }
 
 impl Default for RenderData<'_> {
@@ -381,6 +382,7 @@ impl Default for RenderData<'_> {
             toast: None,
             selected_lines: EMPTY_SELECTION.get_or_init(BTreeSet::new),
             branch_panel: None,
+            tab_keys: [None; 6],
         }
     }
 }
@@ -501,7 +503,7 @@ fn file_side_style(side: DiffSide) -> Style {
 pub fn render(frame: &mut Frame, state: &mut ViewState, data: &RenderData<'_>) -> Geometry {
     let area = frame.area();
     frame.buffer_mut().set_style(area, style(Role::Background));
-    let tabs = render_tabs(frame, area, state);
+    let tabs = render_tabs(frame, area, state, data.tab_keys);
     let totals = data.nav_summary.unwrap_or_else(|| {
         data.items
             .iter()

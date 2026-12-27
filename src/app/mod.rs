@@ -467,6 +467,8 @@ struct App {
     geometry: Option<Geometry>,
     mouse_capture: crate::terminal::MouseCapture,
     scroll: scroll::Scroll,
+    config: crate::config::Config,
+    config_watcher: crate::config::Watcher,
 }
 
 mod branches;
@@ -489,6 +491,10 @@ use execution::execute_captured;
 impl App {
     fn new(repo: Repo, start: Start) -> Self {
         let saved = SavedState::load(&repo.root);
+        let (config_watcher, config, config_error) =
+            crate::config::Watcher::new(crate::config::Config::path());
+        let notification =
+            config_error.map(|error| notification::Notification::error("Invalid config", error));
         let mut view = ViewState::default();
         let compare = match start {
             Start::Changes => None,
@@ -572,7 +578,7 @@ impl App {
             content_pending: false,
             operation: None,
             feedback: None,
-            notification: None,
+            notification,
             last_refresh: Instant::now(),
             dirty: true,
             quit: false,
@@ -582,6 +588,8 @@ impl App {
             geometry: None,
             mouse_capture: crate::terminal::MouseCapture::Enabled,
             scroll: scroll::Scroll::default(),
+            config,
+            config_watcher,
         }
     }
 
@@ -604,7 +612,42 @@ impl App {
     }
 
     fn refresh(&mut self) {
+        self.reload_config_now();
         self.request_refresh(true);
+    }
+
+    fn poll_config(&mut self) {
+        let event = self.config_watcher.poll();
+        self.apply_config_event(event);
+    }
+
+    fn reload_config_now(&mut self) {
+        let event = self.config_watcher.reload_now();
+        self.apply_config_event(event);
+    }
+
+    fn apply_config_event(&mut self, event: crate::config::WatchEvent) {
+        match event {
+            crate::config::WatchEvent::None => {}
+            crate::config::WatchEvent::Reloaded(config) => {
+                self.config = config;
+                self.notification = Some(notification::Notification::quick("Config reloaded"));
+                self.dirty = true;
+            }
+            crate::config::WatchEvent::ResetToDefault(config) => {
+                self.config = config;
+                self.notification = Some(notification::Notification::quick(
+                    "Config reset to defaults",
+                ));
+                self.dirty = true;
+            }
+            crate::config::WatchEvent::Error(config, error) => {
+                self.config = config;
+                self.notification =
+                    Some(notification::Notification::error("Invalid config", error));
+                self.dirty = true;
+            }
+        }
     }
 
     fn refresh_background(&mut self) {
@@ -680,6 +723,7 @@ impl App {
     }
 
     fn collect(&mut self) {
+        self.poll_config();
         self.collect_history();
         self.dirty |= self.image.collect();
         self.collect_branches();
@@ -725,7 +769,11 @@ impl App {
                     let _ = self.saved.save(&self.repo.root);
                     let waker = self.waker.clone();
                     let mouse_capture = self.mouse_capture;
-                    *self = Self::new(repo, Start::Changes);
+                    let mut next = Self::new(repo, Start::Changes);
+                    std::mem::swap(&mut next.config, &mut self.config);
+                    std::mem::swap(&mut next.config_watcher, &mut self.config_watcher);
+                    next.notification = None;
+                    *self = next;
                     self.history
                         .set_image_picker(crate::commit::avatar::picker());
                     self.mouse_capture = mouse_capture;
@@ -1764,9 +1812,11 @@ pub fn run(directory: &Path, start: Start, mouse: bool) -> Result<(), String> {
                 .map_err(|error| error.to_string())?;
             session
                 .set_tree_shortcuts(
-                    app.view.workspace == Workspace::Changes
-                        && app.view.focus == Focus::Navigator
-                        && app.dialog.is_none(),
+                    app.dialog.is_none()
+                        && app
+                            .config
+                            .keybinds
+                            .needs_enhanced_keys(app.view.workspace, app.view.focus),
                 )
                 .map_err(|error| error.to_string())?;
         }
@@ -1805,6 +1855,9 @@ pub fn run(directory: &Path, start: Start, mouse: bool) -> Result<(), String> {
         if scrolling {
             wait = wait.min(scroll::FRAME);
         }
+        if let Some(remaining) = app.config_watcher.pending_wait() {
+            wait = wait.min(remaining);
+        }
         if redraw {
             wait = wait.min(scroll::FRAME.saturating_sub(last_frame.elapsed()));
         }
@@ -1824,7 +1877,7 @@ pub fn run(directory: &Path, start: Start, mouse: bool) -> Result<(), String> {
                 crate::terminal::Waited::Event(Event::Mouse(mouse))
                     if app.mouse_capture == crate::terminal::MouseCapture::Enabled =>
                 {
-                    app.mouse(mouse, &mut terminal, &mut signals)?
+                    app.mouse(mouse)
                 }
                 crate::terminal::Waited::Event(Event::Resize(_, _)) => {
                     app.reset_scrollbar();

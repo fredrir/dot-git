@@ -1,19 +1,6 @@
 use super::*;
 use crate::editor::{EditMotion as Motion, EditorBuffer};
 
-pub(super) fn copy_key(key: KeyEvent) -> bool {
-    match key.code {
-        KeyCode::Char('c' | 'C') => {
-            matches!(
-                key.modifiers,
-                KeyModifiers::CONTROL | KeyModifiers::SUPER | KeyModifiers::META
-            ) || key.modifiers == KeyModifiers::CONTROL | KeyModifiers::SHIFT
-        }
-        KeyCode::Insert => key.modifiers == KeyModifiers::CONTROL,
-        _ => false,
-    }
-}
-
 pub(super) fn edit_key(editor: &mut EditorBuffer, key: KeyEvent, width: usize) {
     if key.kind == KeyEventKind::Release {
         return;
@@ -25,7 +12,6 @@ pub(super) fn edit_key(editor: &mut EditorBuffer, key: KeyEvent, width: usize) {
     let control = modifiers.contains(KeyModifiers::CONTROL);
     let alt = modifiers.contains(KeyModifiers::ALT);
     let command = modifiers.intersects(KeyModifiers::SUPER | KeyModifiers::META);
-    let shift = modifiers.contains(KeyModifiers::SHIFT);
     match key.code {
         KeyCode::Backspace if command => editor.kill(Motion::LineStart),
         KeyCode::Backspace if control || alt => editor.kill(Motion::WordLeft),
@@ -33,18 +19,13 @@ pub(super) fn edit_key(editor: &mut EditorBuffer, key: KeyEvent, width: usize) {
         KeyCode::Delete if command => editor.kill(Motion::LineEnd),
         KeyCode::Delete if control || alt => editor.kill(Motion::WordRight),
         KeyCode::Delete => editor.delete(),
-        KeyCode::Enter if !control && !command => editor.insert('\n'),
         KeyCode::Tab if modifiers.is_empty() => editor.insert('\t'),
-        KeyCode::Char('j' | 'm') if control && !alt => editor.insert('\n'),
         KeyCode::Char('d') if control && !alt => editor.delete(),
         KeyCode::Char('d') if alt && !control => editor.kill(Motion::WordRight),
         KeyCode::Char('w') if control && !alt => editor.kill(Motion::WordLeft),
         KeyCode::Char('u') if control && !alt => editor.kill(Motion::LineStart),
         KeyCode::Char('k') if control && !alt => editor.kill(Motion::LineEnd),
         KeyCode::Char('y') if control && !alt => editor.yank(),
-        KeyCode::Char('z' | 'Z') if (control || command) && shift => editor.redo(),
-        KeyCode::Char('z' | '_' | '/' | '7') if (control || command) && !alt => editor.undo(),
-        KeyCode::Char('_') if alt => editor.redo(),
         KeyCode::Char(character)
             if !command
                 && !modifiers.contains(KeyModifiers::HYPER)
@@ -97,7 +78,13 @@ fn move_key(editor: &mut EditorBuffer, key: KeyEvent, width: usize) -> bool {
     }
 }
 
-pub(super) fn select_key(editor: &mut EditorBuffer, key: KeyEvent, width: usize, height: usize) {
+pub(super) fn select_key(
+    editor: &mut EditorBuffer,
+    key: KeyEvent,
+    width: usize,
+    height: usize,
+    dialogs: &crate::config::DialogKeybinds,
+) {
     if key.kind == KeyEventKind::Release {
         return;
     }
@@ -109,6 +96,14 @@ pub(super) fn select_key(editor: &mut EditorBuffer, key: KeyEvent, width: usize,
     {
         editor.move_cursor(Motion::Start, false, width);
         editor.move_cursor(Motion::End, true, width);
+    } else if dialogs.page_up.matches(key) {
+        for _ in 0..height.max(1) {
+            editor.move_cursor(Motion::Up, false, width);
+        }
+    } else if dialogs.page_down.matches(key) {
+        for _ in 0..height.max(1) {
+            editor.move_cursor(Motion::Down, false, width);
+        }
     } else if matches!(key.code, KeyCode::PageUp | KeyCode::PageDown) {
         let motion = if key.code == KeyCode::PageUp {
             Motion::Up
@@ -118,26 +113,21 @@ pub(super) fn select_key(editor: &mut EditorBuffer, key: KeyEvent, width: usize,
         for _ in 0..height.max(1) {
             editor.move_cursor(motion, shift, width);
         }
-    } else if key.modifiers.is_empty() && matches!(key.code, KeyCode::Char('j' | 'k')) {
-        editor.move_cursor(
-            if key.code == KeyCode::Char('j') {
-                Motion::Down
-            } else {
-                Motion::Up
-            },
-            false,
-            width,
-        );
+    } else if dialogs.scroll_up.matches(key) {
+        editor.move_cursor(Motion::Up, false, width);
+    } else if dialogs.scroll_down.matches(key) {
+        editor.move_cursor(Motion::Down, false, width);
+    } else if dialogs.scroll_top.matches(key) {
+        editor.move_cursor(Motion::Start, false, width);
+    } else if dialogs.scroll_bottom.matches(key) {
+        editor.move_cursor(Motion::End, false, width);
     } else {
         move_key(editor, key, width);
     }
 }
 
 pub(super) fn edit_single_line_key(editor: &mut EditorBuffer, key: KeyEvent, width: usize) {
-    if matches!(key.code, KeyCode::Enter | KeyCode::Tab)
-        || (key.modifiers.contains(KeyModifiers::CONTROL)
-            && matches!(key.code, KeyCode::Char('j' | 'm')))
-    {
+    if matches!(key.code, KeyCode::Enter | KeyCode::Tab) {
         return;
     }
     edit_key(editor, key, width);

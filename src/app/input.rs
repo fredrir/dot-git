@@ -17,22 +17,29 @@ impl App {
             crate::terminal::Waited::Event(Event::Key(key))
                 if self.dialog.as_ref().and_then(Dialog::editor).is_some() =>
             {
-                key.code != KeyCode::Esc
-                    && !(key.modifiers.is_empty() && key.code == KeyCode::Enter)
+                !self.config.keybinds.dialogs.close.matches(*key)
+                    && !self.config.keybinds.dialogs.confirm.matches(*key)
             }
             crate::terminal::Waited::Event(Event::Key(key))
                 if self.dialog.is_none() && self.view.focus == Focus::Navigator =>
             {
+                let selected_is_commit = matches!(self.selected(), Some(Target::Commit(_)));
                 matches!(
-                    key.code,
-                    KeyCode::Up
-                        | KeyCode::Down
-                        | KeyCode::Char('j' | 'k')
-                        | KeyCode::PageUp
-                        | KeyCode::PageDown
-                        | KeyCode::Home
-                        | KeyCode::End
-                ) && key.modifiers.is_empty()
+                    self.config.keybinds.resolve_main(
+                        *key,
+                        self.view.workspace,
+                        self.view.focus,
+                        selected_is_commit,
+                    ),
+                    Some(
+                        crate::config::MainCommand::MoveUp
+                            | crate::config::MainCommand::MoveDown
+                            | crate::config::MainCommand::PageUp
+                            | crate::config::MainCommand::PageDown
+                            | crate::config::MainCommand::MoveTop
+                            | crate::config::MainCommand::MoveBottom
+                    )
+                )
             }
             _ => false,
         }
@@ -96,7 +103,7 @@ impl App {
 
     pub(super) fn key(
         &mut self,
-        mut key: KeyEvent,
+        key: KeyEvent,
         terminal: &mut Option<crate::session::Session>,
         signals: &mut Option<crate::terminal::SignalGuard>,
     ) -> Result<(), String> {
@@ -112,95 +119,48 @@ impl App {
             self.view.overlay_scroll.commands_manual = false;
         }
         self.dirty = true;
-        if key.code == KeyCode::Char('h') && key.modifiers == KeyModifiers::CONTROL {
-            key.code = KeyCode::Backspace;
-        }
         if self.dialog.is_some() {
             return self.dialog_key(key, terminal, signals);
         }
-        if key.code == KeyCode::Esc && self.notification.take().is_some() {
+        if self.config.keybinds.back.matches(key) && self.notification.take().is_some() {
             return Ok(());
         }
-        if self.view.focus == Focus::Navigator
-            && matches!(key.modifiers, KeyModifiers::SHIFT)
-            && matches!(key.code, KeyCode::Up | KeyCode::Down)
-        {
-            let end = key.code == KeyCode::Down;
-            let edge = if !end {
-                0
-            } else if self.history_incomplete() {
-                usize::MAX
-            } else {
-                self.entries.len().saturating_sub(1)
-            };
-            self.move_to_edge(if self.view.selected == edge {
-                !end
-            } else {
-                end
+        let selected_is_commit = matches!(self.selected(), Some(Target::Commit(_)));
+        let command = self
+            .config
+            .keybinds
+            .resolve_main(
+                key,
+                self.view.workspace,
+                self.view.focus,
+                selected_is_commit,
+            )
+            .or_else(|| {
+                (key.code == KeyCode::Char('h') && key.modifiers == KeyModifiers::CONTROL)
+                    .then(|| {
+                        self.config.keybinds.resolve_main(
+                            KeyEvent::new(KeyCode::Backspace, KeyModifiers::NONE),
+                            self.view.workspace,
+                            self.view.focus,
+                            selected_is_commit,
+                        )
+                    })
+                    .flatten()
             });
+        let Some(command) = command else {
             return Ok(());
-        }
-        if self.view.workspace == Workspace::Changes
-            && self.view.focus == Focus::Navigator
-            && key.code == KeyCode::Char(' ')
-            && key.modifiers == KeyModifiers::SHIFT
-        {
-            if key.kind != KeyEventKind::Repeat {
-                return self.action(Action::ToggleStageAll, terminal, signals);
-            }
-            return Ok(());
-        }
-        if let KeyCode::Char(character) = key.code {
-            if character.is_ascii_digit() && !(key.modifiers - KeyModifiers::SHIFT).is_empty() {
-                return Ok(());
-            }
-            if (key.modifiers - KeyModifiers::SHIFT).is_empty() && ('1'..='6').contains(&character)
-            {
-                self.workspace(Workspace::ALL[(character as u8 - b'1') as usize]);
-                return Ok(());
-            }
-        }
-        if key.modifiers.contains(KeyModifiers::CONTROL) {
-            match key.code {
-                KeyCode::Char('r') => {
-                    self.refresh();
-                    return Ok(());
-                }
-                KeyCode::Char('c') => {
-                    if self.operation.is_none() {
-                        self.quit = true;
-                    } else {
-                        self.note("An operation is still running");
-                    }
-                    return Ok(());
-                }
-                KeyCode::Char('p') => {
-                    self.open_actions();
-                    return Ok(());
-                }
-                KeyCode::Enter | KeyCode::Char('g') => {
-                    return self.action(Action::Continue, terminal, signals);
-                }
-                KeyCode::Left => {
-                    self.view.nav_width = self.view.nav_width.saturating_sub(2).max(18);
-                    return Ok(());
-                }
-                KeyCode::Right => {
-                    self.view.nav_width = self.view.nav_width.saturating_add(2);
-                    return Ok(());
-                }
-                _ => {}
-            }
-        }
-        match key.code {
-            KeyCode::Char('q') => {
+        };
+        use crate::config::MainCommand;
+        match command {
+            MainCommand::Workspace(workspace) => self.workspace(workspace),
+            MainCommand::Quit => {
                 if self.operation.is_none() {
                     self.quit = true;
                 } else {
                     self.note("An operation is still running");
                 }
             }
-            KeyCode::Esc => {
+            MainCommand::Back => {
                 if !self.marked.is_empty() {
                     self.marked.clear();
                 } else if !self.query.is_empty() {
@@ -217,173 +177,105 @@ impl App {
                     self.note("An operation is still running");
                 }
             }
-            KeyCode::Backspace if self.history_commit.is_some() => self.leave_commit(),
-            KeyCode::Backspace => self.leave_branch(),
-            KeyCode::Char(':') | KeyCode::Char('?') => {
-                self.open_actions();
-            }
-            KeyCode::Char('/') => {
-                self.prompt(Prompt::Search, "Search", &self.query.clone());
-            }
-            KeyCode::Tab | KeyCode::BackTab if (key.modifiers - KeyModifiers::SHIFT).is_empty() => {
-                self.cycle_focus(
-                    key.code == KeyCode::BackTab || key.modifiers.contains(KeyModifiers::SHIFT),
-                );
-            }
-            KeyCode::Down | KeyCode::Char('j') => {
-                self.move_cursor(1, key.modifiers.contains(KeyModifiers::SHIFT))
-            }
-            KeyCode::Up | KeyCode::Char('k') => {
-                self.move_cursor(-1, key.modifiers.contains(KeyModifiers::SHIFT))
-            }
-            KeyCode::PageDown | KeyCode::PageUp if self.branch_panel_focused() => {
-                let page = self.geometry.as_ref().map_or(5, |geometry| {
-                    (geometry.branch_commits.len().saturating_sub(1)).max(1) as isize
-                });
-                self.move_branch_cursor(if key.code == KeyCode::PageUp {
-                    -page
+            MainCommand::Leave => {
+                if self.history_commit.is_some() {
+                    self.leave_commit();
                 } else {
-                    page
-                });
+                    self.leave_branch();
+                }
             }
-            KeyCode::PageDown | KeyCode::PageUp => {
-                if self.view.focus != Focus::Navigator
-                    && self
-                        .geometry
-                        .as_ref()
-                        .is_some_and(|geometry| geometry.commit_height > 0)
+            MainCommand::CommandPalette => self.open_actions(),
+            MainCommand::Search => self.prompt(Prompt::Search, "Search", &self.query.clone()),
+            MainCommand::Confirm => {
+                if key.kind != KeyEventKind::Repeat {
+                    return self.enter(terminal, signals);
+                }
+            }
+            MainCommand::FocusNext => self.cycle_focus(false),
+            MainCommand::FocusPrev => self.cycle_focus(true),
+            MainCommand::ShrinkNavigator => {
+                self.view.nav_width = self.view.nav_width.saturating_sub(2).max(18);
+            }
+            MainCommand::GrowNavigator => {
+                self.view.nav_width = self.view.nav_width.saturating_add(2);
+            }
+            MainCommand::MoveDown => self.move_cursor(1, false),
+            MainCommand::MoveUp => self.move_cursor(-1, false),
+            MainCommand::SelectDown => self.move_cursor(1, true),
+            MainCommand::SelectUp => self.move_cursor(-1, true),
+            MainCommand::MoveLeft => self.horizontal_navigation(false, terminal, signals)?,
+            MainCommand::MoveRight => self.horizontal_navigation(true, terminal, signals)?,
+            MainCommand::PageDown => self.page_navigation(true),
+            MainCommand::PageUp => self.page_navigation(false),
+            MainCommand::MoveTop => self.move_to_edge(false),
+            MainCommand::MoveBottom => self.move_to_edge(true),
+            MainCommand::JumpTop => self.jump_navigator_edge(false),
+            MainCommand::JumpBottom => self.jump_navigator_edge(true),
+            MainCommand::PrevHunk => self.jump_hunk(false),
+            MainCommand::NextHunk => self.jump_hunk(true),
+            MainCommand::MarkLine => self.mark_current(false),
+            MainCommand::Action(action) => {
+                if key.kind == KeyEventKind::Repeat
+                    && matches!(
+                        action,
+                        Action::ToggleStage
+                            | Action::ToggleStageAll
+                            | Action::ShowStaged
+                            | Action::ShowUnstaged
+                    )
                 {
-                    self.page_scroll(view::ScrollRegion::Canvas, key.code == KeyCode::PageDown);
                     return Ok(());
                 }
-                if self.view.focus == Focus::CommitDetails {
-                    self.page_scroll(
-                        view::ScrollRegion::CommitDetails,
-                        key.code == KeyCode::PageDown,
-                    );
-                    return Ok(());
-                }
-                let page = if self.view.focus == Focus::Navigator {
-                    self.geometry.as_ref().map_or(15, |geometry| {
-                        geometry.nav_items.len().saturating_sub(1).max(1) as isize
-                    })
-                } else {
-                    15
-                };
-                self.move_cursor(
-                    if key.code == KeyCode::PageUp {
-                        -page
-                    } else {
-                        page
-                    },
-                    false,
-                );
+                return self.action(action, terminal, signals);
             }
-            KeyCode::Home => self.move_to_edge(false),
-            KeyCode::End => self.move_to_edge(true),
-            KeyCode::Left | KeyCode::Char('h') => {
-                self.horizontal_navigation(false, terminal, signals)?
-            }
-            KeyCode::Right | KeyCode::Char('l') => {
-                self.horizontal_navigation(true, terminal, signals)?
-            }
-            KeyCode::Char('i') => self.inspect_commit(),
-            KeyCode::Enter if key.kind == KeyEventKind::Repeat => {}
-            KeyCode::Enter => return self.enter(terminal, signals),
-            KeyCode::Char(' ') if (key.modifiers - KeyModifiers::SHIFT).is_empty() => {
-                if self.view.focus == Focus::Canvas {
-                    self.mark_current(false);
-                } else if matches!(self.selected(), Some(Target::Commit(_))) {
-                    return self.action(Action::PinCommit, terminal, signals);
-                } else if self.view.workspace == Workspace::Changes
-                    && key.kind != KeyEventKind::Repeat
-                {
-                    return self.action(Action::ToggleStage, terminal, signals);
-                }
-            }
-            KeyCode::Char('[')
-                if self.view.focus == Focus::Navigator
-                    && self.view.workspace == Workspace::History =>
-            {
-                return self.action(Action::FollowParent, terminal, signals);
-            }
-            KeyCode::Char('[') => self.jump_hunk(false),
-            KeyCode::Char(']')
-                if self.view.focus == Focus::Navigator
-                    && self.view.workspace == Workspace::History =>
-            {
-                return self.action(Action::FollowChild, terminal, signals);
-            }
-            KeyCode::Char(']') => self.jump_hunk(true),
-            KeyCode::Char(character @ ('s' | 'u'))
-                if self.view.workspace == Workspace::Changes && key.modifiers.is_empty() =>
-            {
-                if key.kind == KeyEventKind::Repeat {
-                    return Ok(());
-                }
-                return self.action(
-                    if character == 's' {
-                        Action::ShowStaged
-                    } else {
-                        Action::ShowUnstaged
-                    },
-                    terminal,
-                    signals,
-                );
-            }
-            KeyCode::Char(character) => {
-                let action = match character {
-                    'e' => Some(Action::Edit),
-                    's' if self.view.workspace == Workspace::Stashes => Some(Action::StashApply),
-                    's' if matches!(
-                        self.view.workspace,
-                        Workspace::Branches | Workspace::Worktrees
-                    ) =>
-                    {
-                        Some(Action::Switch)
-                    }
-                    'u' if self.view.workspace == Workspace::Branches => Some(Action::SetUpstream),
-                    'r' if self.view.workspace == Workspace::Branches => Some(Action::RenameBranch),
-                    'd' if self.view.workspace == Workspace::Branches => Some(Action::DeleteBranch),
-                    'S' => Some(Action::StageFile),
-                    'U' => Some(Action::UnstageFile),
-                    'c' => Some(Action::Compose),
-                    'C' => Some(Action::Commit),
-                    'a' => Some(Action::Amend),
-                    'f' => Some(Action::Fetch),
-                    'p' => Some(if self.view.workspace == Workspace::Stashes {
-                        Action::StashPop
-                    } else {
-                        Action::Pull
-                    }),
-                    'P' => Some(Action::Push),
-                    'n' => Some(Action::CreateBranch),
-                    'z' => Some(Action::StashSave),
-                    'd' => Some(if self.view.workspace == Workspace::Stashes {
-                        Action::StashDrop
-                    } else {
-                        Action::Discard
-                    }),
-                    'x' => Some(Action::CherryPick),
-                    'r' => Some(Action::Revert),
-                    'm' => Some(Action::Merge),
-                    'R' => Some(Action::Rebase),
-                    't' => Some(Action::ToggleSplit),
-                    'b' => Some(Action::ToggleSide),
-                    'D' => Some(Action::ToggleStructural),
-                    'v' => Some(Action::ToggleFiles),
-                    'y' => Some(Action::Copy),
-                    '=' => Some(Action::CompareSelected),
-                    '+' => Some(Action::LoadMore),
-                    _ => None,
-                };
-                if let Some(action) = action {
-                    return self.action(action, terminal, signals);
-                }
-            }
-            _ => {}
         }
         Ok(())
+    }
+
+    fn jump_navigator_edge(&mut self, end: bool) {
+        let edge = if !end {
+            0
+        } else if self.history_incomplete() {
+            usize::MAX
+        } else {
+            self.entries.len().saturating_sub(1)
+        };
+        self.move_to_edge(if self.view.selected == edge {
+            !end
+        } else {
+            end
+        });
+    }
+
+    fn page_navigation(&mut self, down: bool) {
+        if self.branch_panel_focused() {
+            let page = self.geometry.as_ref().map_or(5, |geometry| {
+                (geometry.branch_commits.len().saturating_sub(1)).max(1) as isize
+            });
+            self.move_branch_cursor(if down { page } else { -page });
+            return;
+        }
+        if self.view.focus != Focus::Navigator
+            && self
+                .geometry
+                .as_ref()
+                .is_some_and(|geometry| geometry.commit_height > 0)
+        {
+            self.page_scroll(view::ScrollRegion::Canvas, down);
+            return;
+        }
+        if self.view.focus == Focus::CommitDetails {
+            self.page_scroll(view::ScrollRegion::CommitDetails, down);
+            return;
+        }
+        let page = if self.view.focus == Focus::Navigator {
+            self.geometry.as_ref().map_or(15, |geometry| {
+                geometry.nav_items.len().saturating_sub(1).max(1) as isize
+            })
+        } else {
+            15
+        };
+        self.move_cursor(if down { page } else { -page }, false);
     }
 
     fn cycle_focus(&mut self, backwards: bool) {
@@ -813,12 +705,7 @@ impl App {
         false
     }
 
-    pub(super) fn mouse(
-        &mut self,
-        event: MouseEvent,
-        terminal: &mut Option<crate::session::Session>,
-        signals: &mut Option<crate::terminal::SignalGuard>,
-    ) -> Result<(), String> {
+    pub(super) fn mouse(&mut self, event: MouseEvent) {
         if matches!(
             event.kind,
             MouseEventKind::ScrollDown
@@ -827,14 +714,14 @@ impl App {
                 | MouseEventKind::ScrollRight
         ) {
             self.wheel(event);
-            return Ok(());
+            return;
         }
         if event.kind != MouseEventKind::Moved {
             self.scroll.stop();
         }
         let point = ratatui::layout::Position::new(event.column, event.row);
         if self.scrollbar_mouse(event) {
-            return Ok(());
+            return;
         }
         if self.dialog.is_some() {
             if self.dragging
@@ -852,25 +739,22 @@ impl App {
             if event.kind == MouseEventKind::Down(MouseButton::Left)
                 && let Some(geometry) = &self.geometry
             {
-                let key = if geometry
+                if geometry
                     .overlay_close
                     .is_some_and(|area| area.contains(point))
                 {
-                    Some(KeyCode::Esc)
+                    self.dialog = None;
+                    self.dirty = true;
                 } else if matches!(self.dialog, Some(Dialog::Confirm { .. }))
                     && geometry
                         .overlay_confirm
                         .is_some_and(|area| area.contains(point))
                 {
-                    Some(KeyCode::Enter)
-                } else {
-                    None
-                };
-                if let Some(key) = key {
-                    return self.key(KeyEvent::new(key, KeyModifiers::NONE), terminal, signals);
+                    self.confirm_active_dialog();
+                    self.dirty = true;
                 }
             }
-            return Ok(());
+            return;
         }
         if event.kind == MouseEventKind::Moved {
             let hovered = self.dragging
@@ -915,10 +799,10 @@ impl App {
                 self.view.path_hovered = path_hovered;
                 self.dirty = true;
             }
-            return Ok(());
+            return;
         }
         let Some(geometry) = self.geometry.clone() else {
-            return Ok(());
+            return;
         };
         match event.kind {
             MouseEventKind::Down(MouseButton::Left) => {
@@ -992,14 +876,14 @@ impl App {
                         .iter()
                         .find(|(_, area)| area.contains(point))
                     else {
-                        return Ok(());
+                        return;
                     };
                     if self
                         .entries
                         .get(index)
                         .is_some_and(|entry| entry.item.disabled)
                     {
-                        return Ok(());
+                        return;
                     }
                     self.view.focus = Focus::Navigator;
                     self.view.nav_manual_scroll = false;
@@ -1062,7 +946,6 @@ impl App {
             _ => {}
         }
         self.dirty = true;
-        Ok(())
     }
 
     pub(super) fn paste(&mut self, text: &str) {

@@ -37,13 +37,21 @@ pub(super) fn render_tabs(
     frame: &mut Frame,
     area: Rect,
     state: &ViewState,
+    tab_keys: [Option<&str>; 6],
 ) -> Vec<(Workspace, Rect)> {
     if area.height < 2 || area.width < 4 {
         return Vec::new();
     }
     let active = state.workspace;
     let available = area.width.saturating_sub(4);
-    let widths = Workspace::ALL.map(|workspace| workspace.label().width() as u16 + 6);
+    let labels: [String; 6] = std::array::from_fn(|index| {
+        let label = Workspace::ALL[index].label();
+        match tab_keys[index] {
+            Some(key) if !key.is_empty() => format!("{key} {label}"),
+            _ => label.to_owned(),
+        }
+    });
+    let widths: [u16; 6] = std::array::from_fn(|index| labels[index].width() as u16 + 4);
     let selected = Workspace::ALL
         .iter()
         .position(|workspace| *workspace == active)
@@ -73,7 +81,7 @@ pub(super) fn render_tabs(
             rect.x + 1,
             rect.y,
             rect.width - 1,
-            &format!("{} {}", index + 1, workspace.label()),
+            &labels[index],
             if selected {
                 style(Role::Accent).add_modifier(Modifier::BOLD)
             } else {

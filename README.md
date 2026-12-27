@@ -15,9 +15,7 @@
 
 </div>
 
-
 **dot-git** is a yet another Git CLI with some nice functionality, ergonomic behaviour, and integrations with Github.
-
 
 ## Installation
 
@@ -155,6 +153,33 @@ dot-git --completions fish > ~/.config/fish/completions/dot-git.fish
   - `curl`
 - **OS:**
   - `open` / `xdg-open`
+
+## Configuration
+
+
+
+dot-git is of course configurable, and be configured trough `$XDG_CONFIG_HOME/dot-git/config.json`. Full config-reference can be found in [`config.default.json`](./config.default.json).
+
+Example config (`~/.config/dot-git/config.json`):
+```json
+{
+  "$schema": "./config.schema.json",
+  "keybinds": {
+    "quit": ["q", "ctrl+c"],
+    "changes": {
+      "stage_file": "s",
+      "discard": { "key": "d", "ignore_case": true }
+    }
+  }
+}
+```
+
+JSON Schema lives in [`config.schema.json`](./config.schema.json). You can also print either from the CLI:
+
+A JSON-schema for the config can also be optionally trough:
+```sh
+dot-git --schema > ~/.config/dot-git/config.schema.json
+```
 
 ## MIT License
 
